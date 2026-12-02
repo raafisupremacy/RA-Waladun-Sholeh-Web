@@ -43,7 +43,8 @@ ENV APP_ENV=demo \
     LOG_CHANNEL=stderr \
     TRUSTED_PROXIES=*
 
-RUN composer dump-autoload --optimize --no-dev --no-scripts \
+RUN rm -f bootstrap/cache/*.php \
+    && composer dump-autoload --optimize --no-dev --no-scripts \
     && php artisan package:discover --ansi \
     && mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs storage/app/public storage/app/private bootstrap/cache \
     && touch database/database.sqlite \

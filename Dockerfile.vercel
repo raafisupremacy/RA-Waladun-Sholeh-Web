@@ -40,7 +40,8 @@ ENV APP_ENV=demo \
     PHP_CLI_SERVER_WORKERS=4 \
     PORT=3000
 
-RUN composer dump-autoload --optimize --no-dev --no-scripts \
+RUN rm -f bootstrap/cache/*.php \
+    && composer dump-autoload --optimize --no-dev --no-scripts \
     && php artisan package:discover --ansi \
     && mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs storage/app/public storage/app/private bootstrap/cache \
     && rm -f database/*.sqlite && touch database/database.sqlite \
