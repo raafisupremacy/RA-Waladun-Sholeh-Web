@@ -1,0 +1,52 @@
+# Dockerfile khusus Vercel (Container Runtime) — demo pameran SKMS, SQLite + data dummy
+# Vercel memakai file ini otomatis (lebih diutamakan daripada deteksi framework).
+
+FROM composer:2 AS vendor
+WORKDIR /app
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --ignore-platform-reqs --no-interaction
+
+FROM node:20-alpine AS assets
+WORKDIR /app
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY . .
+COPY --from=vendor /app/vendor ./vendor
+RUN npm run build
+
+FROM php:8.3-cli
+COPY --from=mlocati/php-extension-installer /usr/bin/install-php-extensions /usr/local/bin/
+RUN install-php-extensions gd zip intl bcmath opcache pdo_sqlite
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
+WORKDIR /app
+COPY . .
+COPY --from=vendor /app/vendor ./vendor
+COPY --from=assets /app/public/build ./public/build
+
+# Sesi disimpan di cookie (bukan file) karena Vercel bisa menjalankan beberapa instance sekaligus.
+# APP_KEY wajib diisi di Environment Variables Vercel supaya semua instance memakai kunci yang sama.
+ENV APP_ENV=demo \
+    APP_NAME=SKMS \
+    APP_DEBUG=false \
+    DB_CONNECTION=sqlite \
+    DB_DATABASE=/app/database/database.sqlite \
+    SESSION_DRIVER=cookie \
+    CACHE_STORE=file \
+    QUEUE_CONNECTION=sync \
+    LOG_CHANNEL=stderr \
+    TRUSTED_PROXIES=* \
+    PHP_CLI_SERVER_WORKERS=4 \
+    PORT=3000
+
+RUN composer dump-autoload --optimize --no-dev --no-scripts \
+    && php artisan package:discover --ansi \
+    && mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs storage/app/public storage/app/private bootstrap/cache \
+    && rm -f database/*.sqlite && touch database/database.sqlite \
+    && APP_ENV=local APP_KEY="base64:$(head -c 32 /dev/urandom | base64)" php artisan migrate:fresh --seed --force \
+    && php artisan storage:link \
+    && chmod -R 777 storage bootstrap/cache database
+
+EXPOSE 3000
+CMD ["sh", "-c", "php artisan view:cache >/dev/null 2>&1; exec php artisan serve --host=0.0.0.0 --port=${PORT:-3000}"]
