@@ -51,7 +51,13 @@ if (app()->environment('local')) {
 }
 
 Route::get('/dashboard', function () {
-    return Inertia::render('Dashboard');
+    foreach (['admin' => '/admin', 'guru' => '/guru', 'kepala_sekolah' => '/kepsek', 'orang_tua' => '/ortu'] as $role => $path) {
+        if (auth()->user()?->hasRole($role)) {
+            return redirect($path);
+        }
+    }
+
+    return redirect()->route('login');
 })->middleware(['auth', 'password.changed', 'role:admin|guru|kepala_sekolah|orang_tua'])->name('dashboard');
 
 foreach ([
@@ -144,7 +150,7 @@ Route::middleware(['auth', 'password.changed', 'role:guru'])->prefix('guru')->gr
     Route::put('/anekdot/{note}', [AnecdotalNoteController::class, 'update'])->name('guru.anecdotes.update');
 });
 
-Route::middleware(['auth', 'password.changed'])->group(function () {
+Route::middleware(['auth', 'password.changed', 'role:admin|guru|kepala_sekolah|orang_tua'])->group(function () {
     Route::get('/anekdot/{note}/foto', [AnecdotalNoteController::class, 'photo'])->name('anecdotes.photo');
 });
 

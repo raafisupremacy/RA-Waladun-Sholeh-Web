@@ -1,5 +1,5 @@
-import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ExternalLink, Maximize2, X } from 'lucide-react';
 import { getAdminLayout } from '@/Layouts/AdminLayout';
@@ -47,15 +47,32 @@ export default function PaymentVerification({
     detailOpen: boolean;
     filters?: { search?: string };
 }) {
-    const p = usePage().props as {
-        appName?: string;
-        schoolSettings?: Record<string, string>;
-        flash?: { success?: string };
-    };
-
     const [rejectOpen, setRejectOpen] = useState(false);
     const [lightboxOpen, setLightboxOpen] = useState(false);
+    const [approving, setApproving] = useState(false);
+    const [search, setSearch] = useState(filters?.search ?? '');
     const rejection = useForm({ rejection_reason: '' });
+    const resetRejectionRef = useRef(() => {
+        rejection.reset();
+        rejection.clearErrors();
+    });
+
+    useEffect(() => {
+        resetRejectionRef.current = () => {
+            rejection.reset();
+            rejection.clearErrors();
+        };
+    });
+
+    useEffect(() => {
+        setSearch(filters?.search ?? '');
+    }, [filters?.search]);
+
+    useEffect(() => {
+        resetRejectionRef.current();
+        setRejectOpen(false);
+        setLightboxOpen(false);
+    }, [selected?.id]);
 
     useEffect(() => {
         if (!lightboxOpen && !rejectOpen) return;
@@ -76,12 +93,21 @@ export default function PaymentVerification({
     }, [lightboxOpen, rejectOpen]);
 
     const review = (action: 'setujui' | 'tolak') => {
-        if (!selected) return;
+        if (!selected || approving) return;
         if (action === 'setujui') {
-            router.post(`/admin/verifikasi/${selected.id}/setujui`, {}, { preserveScroll: true });
+            router.post(`/admin/verifikasi/${selected.id}/setujui`, {}, {
+                preserveScroll: true,
+                onStart: () => setApproving(true),
+                onFinish: () => setApproving(false),
+            });
         } else {
             setRejectOpen(true);
         }
+    };
+
+    const handleSearchSubmit = (e: React.FormEvent) => {
+        e.preventDefault();
+        router.get('/admin/verifikasi', { search: search.trim() || undefined }, { preserveState: true, replace: true });
     };
 
     const submitReject = () => {
@@ -89,6 +115,12 @@ export default function PaymentVerification({
         rejection.post(`/admin/verifikasi/${selected.id}/tolak`, {
             onSuccess: () => setRejectOpen(false),
         });
+    };
+
+    const queueHref = (paymentId: number) => {
+        const params = new URLSearchParams({ payment: String(paymentId) });
+        if (filters?.search) params.set('search', filters.search);
+        return `/admin/verifikasi?${params.toString()}`;
     };
 
     return (
@@ -102,11 +134,19 @@ export default function PaymentVerification({
                 </div>
             </header>
 
-            {p.flash?.success && <p className="notice" role="status">{p.flash.success}</p>}
-
             <div className="verification-layout">
                 <section className="payment-queue">
-                    <form method="get" className="p-4"><input name="search" defaultValue={filters?.search ?? ''} placeholder="Cari nama atau NIS" className="w-full h-11 rounded-xl border px-3" /></form>
+                    <form onSubmit={handleSearchSubmit} className="p-4">
+                        <label htmlFor="verification-search" className="sr-only">Cari nama atau NIS</label>
+                        <input
+                            id="verification-search"
+                            name="search"
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            placeholder="Cari nama atau NIS"
+                            className="w-full h-11 rounded-xl border border-stone-200 px-3 text-sm"
+                        />
+                    </form>
                     <div className="queue-heading">
                         <h2>Antrean pembayaran</h2>
                         <span>{payments.total} menunggu</span>
@@ -118,7 +158,7 @@ export default function PaymentVerification({
                             {payments.data.map((payment) => (
                                 <Link
                                     key={payment.id}
-                                    href={`/admin/verifikasi?payment=${payment.id}`}
+                                    href={queueHref(payment.id)}
                                     className={`payment-queue-row ${selected?.id === payment.id ? 'is-selected' : ''}`}
                                 >
                                     <div className="payment-queue-row-header">
@@ -224,10 +264,10 @@ export default function PaymentVerification({
                                 <ProgressSteps steps={['Belum bayar', 'Menunggu verifikasi', 'Lunas']} current={1} />
 
                                 <div className="payment-actions">
-                                    <button className="button-primary" onClick={() => review('setujui')}>
-                                        Setujui (tandai lunas)
+                                    <button className="button-primary" disabled={approving} onClick={() => review('setujui')}>
+                                        {approving ? 'Memproses…' : 'Setujui (tandai lunas)'}
                                     </button>
-                                    <button className="button-danger" onClick={() => review('tolak')}>
+                                    <button className="button-danger" disabled={approving} onClick={() => review('tolak')}>
                                         Tolak
                                     </button>
                                 </div>
@@ -244,7 +284,7 @@ export default function PaymentVerification({
             {/* Modal Tolak Pembayaran */}
             {rejectOpen && typeof document !== 'undefined' && createPortal(
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/40 backdrop-blur-xs overflow-hidden"
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/40 backdrop-blur-sm overflow-hidden"
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="reject-payment-title"
@@ -346,7 +386,7 @@ export default function PaymentVerification({
                     role="dialog"
                     aria-modal="true"
                     aria-label="Bukti Transfer Penuh"
-                    className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-xs overflow-hidden"
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-sm overflow-hidden"
                     onClick={() => setLightboxOpen(false)}
                 >
                     <div
@@ -382,7 +422,7 @@ export default function PaymentVerification({
                                 <img
                                     src={selected.proof_url}
                                     alt="Bukti transfer penuh"
-                                    className="max-h-[70vh] w-auto max-w-full object-contain rounded-lg shadow-xs"
+                                    className="max-h-[70vh] w-auto max-w-full object-contain rounded-lg shadow-sm"
                                 />
                             )}
                         </div>

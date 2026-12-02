@@ -22,6 +22,12 @@ export default function ConfirmDialog({
 }) {
     const cancelRef = React.useRef<HTMLButtonElement>(null);
     const returnFocusRef = React.useRef<HTMLElement | null>(null);
+    const onCancelRef = React.useRef(onCancel);
+
+    React.useEffect(() => {
+        onCancelRef.current = onCancel;
+    }, [onCancel]);
+
     React.useEffect(() => {
         if (!open) return;
         returnFocusRef.current = document.activeElement as HTMLElement | null;
@@ -31,7 +37,7 @@ export default function ConfirmDialog({
 
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Escape' && !busy) {
-                onCancel();
+                onCancelRef.current();
             }
         };
         window.addEventListener('keydown', handleKeyDown);
@@ -40,13 +46,13 @@ export default function ConfirmDialog({
             window.removeEventListener('keydown', handleKeyDown);
             returnFocusRef.current?.focus();
         };
-    }, [open, busy, onCancel]);
+    }, [open, busy]);
 
     if (!open) return null;
 
     return createPortal(
         <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/40 backdrop-blur-xs overflow-hidden"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/40 backdrop-blur-sm overflow-hidden"
             role="dialog"
             aria-modal="true"
             aria-labelledby="confirm-dialog-title"

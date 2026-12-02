@@ -42,28 +42,41 @@ class JournalService
 
     public function finalize(DailyJournal $journal, array $data, $teacher): DailyJournal
     {
-        if ($journal->teacher_id !== $teacher->id || ! $this->ownsClassroom($journal->classroom_id, $teacher)) {
+        if (! $teacher || $journal->teacher_id !== $teacher->id || ! $this->ownsClassroom($journal->classroom_id, $teacher)) {
             abort(403);
         }
         $this->ownsStudent($journal->student_id, $journal->classroom_id);
-        if ($journal->status === JournalStatus::Final && $this->locked($journal)) {
-            throw ValidationException::withMessages(['journal' => 'Jurnal sudah disimpan dan terkunci.']);
-        }$aspects = array_column(JournalAspect::cases(), 'value');
+        $aspects = array_column(JournalAspect::cases(), 'value');
         $assessments = $data['assessments'] ?? [];
-        if (count(array_diff($aspects, array_keys($assessments))) || collect($aspects)->contains(fn ($aspect) => blank($assessments[$aspect] ?? null))) {
+        if (
+            count(array_diff($aspects, array_keys($assessments)))
+            || collect($aspects)->contains(function ($aspect) use ($assessments) {
+                $val = $assessments[$aspect] ?? null;
+
+                return blank(is_array($val) ? ($val['level'] ?? null) : $val);
+            })
+        ) {
             throw ValidationException::withMessages(['assessments' => 'Kelima aspek wajib diisi.']);
         }
 
         return DB::transaction(function () use ($journal, $data) {
-            $journal->update(['activity_summary' => $data['activity_summary'] ?? $journal->activity_summary, 'status' => JournalStatus::Final, 'finalized_at' => now()]);
-            $this->assess($journal, $data['assessments']);
+            $lockedJournal = DailyJournal::query()->lockForUpdate()->findOrFail($journal->id);
+            if ($lockedJournal->status === JournalStatus::Final && $this->locked($lockedJournal)) {
+                throw ValidationException::withMessages(['journal' => 'Jurnal sudah disimpan dan terkunci.']);
+            }
+            $lockedJournal->update(['activity_summary' => $data['activity_summary'] ?? $lockedJournal->activity_summary, 'status' => JournalStatus::Final, 'finalized_at' => now('Asia/Jakarta')]);
+            $this->assess($lockedJournal, $data['assessments']);
 
-            return $journal->fresh('assessments');
+            return $lockedJournal->fresh('assessments');
         });
     }
 
     private function ownsClassroom(int $classroomId, $teacher): bool
     {
+        if (! $teacher) {
+            abort(403);
+        }
+
         return Classroom::whereKey($classroomId)
             ->where(fn ($q) => $q->where('homeroom_teacher_id', $teacher->id)->orWhereHas('teachers', fn ($t) => $t->where('teachers.id', $teacher->id)))
             ->whereHas('academicYear', fn ($q) => $q->where('is_active', true))
@@ -77,17 +90,7 @@ class JournalService
 
     private function locked(DailyJournal $journal): bool
     {
-        return $journal->journal_date->endOfDay()->addDays(config('skms.journal_edit_days', 1))->isPast();
-    }
-
-    private function owned($id, $teacher): ?DailyJournal
-    {
-        if (! $id) {
-            return null;
-        }$journal = DailyJournal::findOrFail($id);
-        abort_if($journal->teacher_id !== $teacher->id, 403);
-
-        return $journal;
+        return $journal->journal_date->copy()->timezone('Asia/Jakarta')->endOfDay()->addDays(config('skms.journal_edit_days', 1))->lt(now('Asia/Jakarta'));
     }
 
     private function assess($journal, array $assessments): void

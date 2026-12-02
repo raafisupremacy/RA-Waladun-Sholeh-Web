@@ -1,7 +1,7 @@
 import { Head, router } from '@inertiajs/react';
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Activity, Calendar, Eye, Filter, RotateCcw, Search, ShieldAlert, X } from 'lucide-react';
+import { Eye, Filter, RotateCcw, Search, X } from 'lucide-react';
 import { getAdminLayout } from '@/Layouts/AdminLayout';
 import Tile from '@/Components/Tile';
 import BigNumber from '@/Components/BigNumber';
@@ -221,14 +221,18 @@ export default function AuditLog({ logs, filters, availableActions, availableEnt
     const [showRawPayload, setShowRawPayload] = useState(false);
 
     useEffect(() => {
-        if (selectedLog) {
-            setShowRawPayload(false);
-            const orig = document.body.style.overflow;
-            document.body.style.overflow = 'hidden';
-            return () => {
-                document.body.style.overflow = orig;
-            };
-        }
+        if (!selectedLog) return;
+        setShowRawPayload(false);
+        const orig = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setSelectedLog(null);
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.body.style.overflow = orig;
+            window.removeEventListener('keydown', handleKeyDown);
+        };
     }, [selectedLog]);
 
     const handleApplyFilters = (e?: React.FormEvent) => {
@@ -281,7 +285,7 @@ export default function AuditLog({ logs, filters, availableActions, availableEnt
             entitas: (
                 <div className="flex flex-col text-sm">
                     <span className="font-semibold text-stone-800">{log.entity_type}</span>
-                    <span className="text-stone-400">Ref ID: {log.entity_id ?? '—'}</span>
+                    <span className="text-stone-500">ID Referensi: {log.entity_id ?? '—'}</span>
                 </div>
             ),
             detail: (
@@ -383,21 +387,21 @@ export default function AuditLog({ logs, filters, availableActions, availableEnt
                         />
 
                         {/* Date Range Start */}
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
                             <input
                                 type="date"
                                 value={startDate}
                                 onChange={(e) => setStartDate(e.target.value)}
                                 title="Mulai tanggal"
-                                className="w-full px-3 py-2 rounded-2xl border border-stone-200 text-sm text-stone-800 focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition-all"
+                                className="w-full min-w-0 px-3 py-2 rounded-2xl border border-stone-200 text-sm text-stone-800 focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition-all"
                             />
-                            <span className="text-stone-400 text-sm">s/d</span>
+                            <span className="text-stone-400 text-sm shrink-0">s/d</span>
                             <input
                                 type="date"
                                 value={endDate}
                                 onChange={(e) => setEndDate(e.target.value)}
                                 title="Sampai tanggal"
-                                className="w-full px-3 py-2 rounded-2xl border border-stone-200 text-sm text-stone-800 focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition-all"
+                                className="w-full min-w-0 px-3 py-2 rounded-2xl border border-stone-200 text-sm text-stone-800 focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition-all"
                             />
                         </div>
                     </div>
@@ -444,7 +448,7 @@ export default function AuditLog({ logs, filters, availableActions, availableEnt
             {/* Modal Detail & Diff Perubahan */}
             {selectedLog && typeof document !== 'undefined' && createPortal(
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/40 backdrop-blur-xs overflow-hidden"
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/40 backdrop-blur-sm overflow-hidden"
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="audit-detail-title"
@@ -595,7 +599,7 @@ export default function AuditLog({ logs, filters, availableActions, availableEnt
                                             </pre>
                                         </div>
                                     ) : (
-                                        <div className="rounded-2xl border border-stone-200/80 bg-white shadow-2xs overflow-hidden divide-y divide-stone-100">
+                                        <div className="rounded-2xl border border-stone-200/80 bg-white shadow-sm overflow-hidden divide-y divide-stone-100">
                                             {filterDisplayEntries((selectedLog.new_values ?? selectedLog.old_values) as Record<string, unknown>).map(([key, val]) => (
                                                 <div
                                                     key={key}
@@ -613,7 +617,7 @@ export default function AuditLog({ logs, filters, availableActions, availableEnt
                                     )}
                                 </div>
                             ) : (
-                                <p className="text-sm text-stone-400 italic">Tidak ada payload data tersimpan pada log ini.</p>
+                                <p className="text-sm text-stone-500 italic">Tidak ada rincian data tersimpan pada log ini.</p>
                             )}
                         </div>
 
@@ -622,7 +626,7 @@ export default function AuditLog({ logs, filters, availableActions, availableEnt
                             <button
                                 type="button"
                                 onClick={() => setSelectedLog(null)}
-                                className="px-5 py-2.5 rounded-full text-sm font-semibold text-stone-700 bg-white border border-stone-200 hover:bg-stone-50 shadow-xs transition-colors"
+                                className="px-5 py-2.5 rounded-full text-sm font-semibold text-stone-700 bg-white border border-stone-200 hover:bg-stone-50 shadow-sm transition-colors"
                             >
                                 Tutup
                             </button>

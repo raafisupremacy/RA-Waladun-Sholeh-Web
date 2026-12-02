@@ -40,13 +40,13 @@ class MasterDataService
             $teacher = Teacher::whereKey($teacher->id)->lockForUpdate()->firstOrFail();
 
             if ($classroom) {
+                $classroom = Classroom::whereKey($classroom->id)->lockForUpdate()->firstOrFail();
                 if (! $classroom->academicYear->is_active) {
                     throw ValidationException::withMessages(['classroom_id' => 'Pilih kelas pada tahun ajaran aktif.']);
                 }
                 if (! $teacher->user->is_active) {
                     throw ValidationException::withMessages(['classroom_id' => 'Pilih guru yang berstatus aktif.']);
                 }
-
             }
 
             // Remove teacher from any existing classrooms in the active academic year
@@ -72,15 +72,18 @@ class MasterDataService
                 ->update(['homeroom_teacher_id' => null]);
 
             if ($classroom) {
+                $classroom->refresh();
                 $shouldBeHomeroom = $role === 'wali_kelas' || $classroom->homeroom_teacher_id === null;
                 $effectiveRole = $shouldBeHomeroom ? 'wali_kelas' : $role;
 
                 $oldHomeroom = $classroom->homeroom_teacher_id;
-                $currentCount = $classroom->teachers()
-                    ->where('teachers.id', '!=', $teacher->id)
-                    ->when($shouldBeHomeroom && $oldHomeroom, fn ($q) => $q->where('teachers.id', '!=', $oldHomeroom))
-                    ->count();
-                if ($currentCount >= 3) {
+                $existingIds = $classroom->teachers()
+                    ->pluck('teachers.id')
+                    ->when($oldHomeroom, fn ($ids) => $ids->push($oldHomeroom))
+                    ->unique()
+                    ->reject(fn ($id) => (int) $id === $teacher->id)
+                    ->when($shouldBeHomeroom && $oldHomeroom, fn ($ids) => $ids->reject(fn ($id) => (int) $id === (int) $oldHomeroom));
+                if ($existingIds->count() >= 3) {
                     throw ValidationException::withMessages(['classroom_id' => 'Kelas ini sudah mencapai batas maksimal 3 guru.']);
                 }
 
@@ -122,6 +125,7 @@ class MasterDataService
         Gate::forUser($actor)->authorize('update', $classroom);
 
         return DB::transaction(function () use ($classroom, $teacher, $actor) {
+            $classroom = Classroom::whereKey($classroom->id)->lockForUpdate()->firstOrFail();
             $teacher = Teacher::whereKey($teacher->id)->lockForUpdate()->firstOrFail();
             if (! $classroom->academicYear->is_active || ! $teacher->user->is_active) {
                 throw ValidationException::withMessages(['teacher_id' => 'Pilih guru aktif dan kelas pada tahun ajaran aktif.']);
@@ -136,11 +140,13 @@ class MasterDataService
             }
 
             $oldHomeroomId = $classroom->homeroom_teacher_id;
-            $currentCount = $classroom->teachers()
-                ->where('teachers.id', '!=', $teacher->id)
-                ->when($oldHomeroomId, fn ($q) => $q->where('teachers.id', '!=', $oldHomeroomId))
-                ->count();
-            if ($currentCount >= 3) {
+            $existingIds = $classroom->teachers()
+                ->pluck('teachers.id')
+                ->when($oldHomeroomId, fn ($ids) => $ids->push($oldHomeroomId))
+                ->unique()
+                ->reject(fn ($id) => (int) $id === $teacher->id)
+                ->when($oldHomeroomId, fn ($ids) => $ids->reject(fn ($id) => (int) $id === (int) $oldHomeroomId));
+            if ($existingIds->count() >= 3) {
                 throw ValidationException::withMessages(['teacher_id' => 'Kelas ini sudah mencapai batas maksimal 3 guru.']);
             }
 
@@ -165,34 +171,71 @@ class MasterDataService
     {
         abort_unless($actor->hasRole('admin'), 403);
         DB::transaction(function () use ($record, $actor) {
-            $old = $record instanceof Teacher ? $record->user->only(['is_active']) : $record->getAttributes();
+            $old = $record instanceof Teacher
+                ? $record->user->only(['is_active'])
+                : ($record instanceof User ? $record->only(['is_active']) : $record->only(['status']));
+            $userToRevoke = null;
+
             if ($record instanceof Student) {
                 $record->update(['status' => 'nonaktif']);
             } elseif ($record instanceof Teacher) {
                 $record->user->update(['is_active' => false]);
-                foreach ($record->classrooms()->get() as $classroom) {
+                $userToRevoke = $record->user;
+                $activeClassrooms = $record->classrooms()
+                    ->whereHas('academicYear', fn ($q) => $q->where('is_active', true))
+                    ->get();
+                foreach ($activeClassrooms as $classroom) {
                     $record->classrooms()->detach($classroom->id);
                     if ($classroom->homeroom_teacher_id === $record->id) {
                         $classroom->update(['homeroom_teacher_id' => null]);
                     }
                 }
+                Classroom::where('homeroom_teacher_id', $record->id)
+                    ->whereHas('academicYear', fn ($q) => $q->where('is_active', true))
+                    ->update(['homeroom_teacher_id' => null]);
             } else {
                 $record->update(['is_active' => false]);
+                $userToRevoke = $record;
+                if ($record->teacher) {
+                    $teacher = $record->teacher;
+                    $activeClassrooms = $teacher->classrooms()
+                        ->whereHas('academicYear', fn ($q) => $q->where('is_active', true))
+                        ->get();
+                    foreach ($activeClassrooms as $classroom) {
+                        $teacher->classrooms()->detach($classroom->id);
+                        if ($classroom->homeroom_teacher_id === $teacher->id) {
+                            $classroom->update(['homeroom_teacher_id' => null]);
+                        }
+                    }
+                    Classroom::where('homeroom_teacher_id', $teacher->id)
+                        ->whereHas('academicYear', fn ($q) => $q->where('is_active', true))
+                        ->update(['homeroom_teacher_id' => null]);
+                }
             }
+
+            if ($userToRevoke && config('session.driver') === 'database') {
+                DB::table('sessions')->where('user_id', $userToRevoke->id)->delete();
+            }
+
+            $new = $record instanceof Teacher
+                ? $record->user->fresh()->only(['is_active'])
+                : ($record instanceof User ? $record->fresh()->only(['is_active']) : $record->fresh()->only(['status']));
             $entityType = $record instanceof User ? ($record->teacher ? 'Teacher' : ($record->guardian ? 'Guardian' : 'User')) : class_basename($record);
             $entityId = $record instanceof User ? ($record->teacher?->id ?? $record->guardian?->id ?? $record->id) : $record->id;
-            AuditLog::create(['user_id' => $actor->id, 'action' => 'deactivated', 'entity_type' => $entityType, 'entity_id' => $entityId, 'old_values' => $old, 'new_values' => $record instanceof Teacher ? $record->user->fresh()->only(['is_active']) : $record->fresh()->getAttributes()]);
+            AuditLog::create(['user_id' => $actor->id, 'action' => 'deactivated', 'entity_type' => $entityType, 'entity_id' => $entityId, 'old_values' => $old, 'new_values' => $new]);
         });
     }
 
     public function activate(User $record, User $actor): void
     {
         abort_unless($actor->hasRole('admin'), 403);
-        $old = $record->only(['is_active']);
-        $record->update(['is_active' => true]);
-        $entityType = $record->teacher ? 'Teacher' : ($record->guardian ? 'Guardian' : 'User');
-        $entityId = $record->teacher?->id ?? $record->guardian?->id ?? $record->id;
-        AuditLog::create(['user_id' => $actor->id, 'action' => 'activated', 'entity_type' => $entityType, 'entity_id' => $entityId, 'old_values' => $old, 'new_values' => $record->fresh()->only(['is_active'])]);
+        DB::transaction(function () use ($record, $actor) {
+            $old = $record->only(['is_active']);
+            $record->update(['is_active' => true]);
+            $entityType = $record->teacher ? 'Teacher' : ($record->guardian ? 'Guardian' : 'User');
+            $entityId = $record->teacher?->id ?? $record->guardian?->id ?? $record->id;
+            AuditLog::create(['user_id' => $actor->id, 'action' => 'activated', 'entity_type' => $entityType, 'entity_id' => $entityId, 'old_values' => $old, 'new_values' => $record->fresh()->only(['is_active'])]);
+        });
     }
 
     public function updateTeacher(Teacher $teacher, array $data, User $actor): void

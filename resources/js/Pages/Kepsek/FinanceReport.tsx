@@ -1,5 +1,5 @@
-import { Head, router, usePage } from '@inertiajs/react';
-import PrincipalLayout from '@/Layouts/PrincipalLayout';
+import { Head, router } from '@inertiajs/react';
+import { getPrincipalLayout } from '@/Layouts/PrincipalLayout';
 import ResponsiveTable from '@/Components/ResponsiveTable';
 import Pagination, { PageData } from '@/Components/Pagination';
 import CustomSelect from '@/Components/CustomSelect';
@@ -71,8 +71,6 @@ export default function FinanceReport({
     classrooms = [],
     academicYears = [],
 }: Props) {
-    const p = usePage().props as { appName?: string; schoolSettings?: Record<string, string> };
-
     const updateFilters = (newFilters: Partial<typeof filters>) => {
         router.get(
             '/kepsek/laporan-keuangan',
@@ -89,7 +87,7 @@ export default function FinanceReport({
     const excelUrl = `/kepsek/laporan-keuangan/excel${queryString ? `?${queryString}` : ''}`;
 
     return (
-        <PrincipalLayout appName={p.appName} schoolName={p.schoolSettings?.school_name}>
+        <>
             <Head title="Laporan keuangan" />
 
             {/* Header & Export Actions */}
@@ -120,7 +118,7 @@ export default function FinanceReport({
 
             {/* Filter Toolbar */}
             <div className="bg-[var(--surface)] p-4 sm:p-5 rounded-[20px] shadow-sm mb-8 flex flex-wrap items-center gap-3">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     <input
                         type="date"
                         value={filters.start_date || ''}
@@ -276,16 +274,15 @@ export default function FinanceReport({
 
                 {/* Pagination */}
                 {invoices.total > 0 && (
-                    <div className="mt-6 pt-4 border-t border-[var(--separator)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <span className="text-xs sm:text-sm text-[var(--text-2)]">
-                            Menampilkan {invoices.from}–{invoices.to} dari {invoices.total} transaksi
-                        </span>
+                    <div className="mt-6 pt-4 border-t border-[var(--separator)]">
                         <Pagination page={invoices} />
                     </div>
                 )}
             </section>
-        </PrincipalLayout>
+        </>
     );
 }
+
+FinanceReport.layout = getPrincipalLayout;
 
 

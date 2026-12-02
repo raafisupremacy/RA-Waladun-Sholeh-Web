@@ -42,7 +42,8 @@ class DatabaseSeeder extends Seeder
 
         if (! in_array(config('app.env'), ['local', 'testing', 'e2e'], true)) {
             $password = Str::random(32);
-            $admin = User::firstOrCreate(['email' => 'admin@skms.test'], [
+            $adminEmail = env('SEED_ADMIN_EMAIL', 'admin@skms.test');
+            $admin = User::firstOrCreate(['email' => $adminEmail], [
                 'name' => 'Admin Tata Usaha',
                 'password' => Hash::make($password),
                 'must_change_password' => true,
@@ -50,7 +51,9 @@ class DatabaseSeeder extends Seeder
                 'email_verified_at' => now(),
             ]);
             $admin->assignRole('admin');
-            $this->command?->line("Akun admin dibuat: {$admin->email} / {$password}");
+            if ($admin->wasRecentlyCreated) {
+                $this->command?->line("Akun admin dibuat: {$admin->email} / {$password}");
+            }
 
             return;
         }
@@ -70,6 +73,10 @@ class DatabaseSeeder extends Seeder
         $classA2 = Classroom::create(['academic_year_id' => $activeYear->id, 'homeroom_teacher_id' => $teachers[1]->id, 'name' => 'A-2', 'level' => 'A', 'age_range' => '4–5 tahun']);
         $classB1 = Classroom::create(['academic_year_id' => $activeYear->id, 'homeroom_teacher_id' => $teachers[2]->id, 'name' => 'B-1', 'level' => 'B', 'age_range' => '5–6 tahun']);
         $classB2 = Classroom::create(['academic_year_id' => $activeYear->id, 'homeroom_teacher_id' => $teachers[3]->id, 'name' => 'B-2', 'level' => 'B', 'age_range' => '5–6 tahun']);
+        $classA1->teachers()->syncWithoutDetaching([$demoTeacher->id => ['role' => 'wali_kelas']]);
+        $classA2->teachers()->syncWithoutDetaching([$teachers[1]->id => ['role' => 'wali_kelas']]);
+        $classB1->teachers()->syncWithoutDetaching([$teachers[2]->id => ['role' => 'wali_kelas']]);
+        $classB2->teachers()->syncWithoutDetaching([$teachers[3]->id => ['role' => 'wali_kelas']]);
         $classA = $classA1;
         $classB = $classB1;
 
@@ -340,10 +347,10 @@ class DatabaseSeeder extends Seeder
                 'interpretation' => 'Pemahaman konsep klasifikasi kognitif berkembang sesuai harapan.',
                 'follow_up' => 'Kenalkan klasifikasi dua kriteria bertahap (warna dan ukuran sekaligus).',
             ],
-            // Kelompok B (Guru 2)
+            // Kelompok B-1 (Guru 3)
             [
                 'student_id' => $students[39]->id,
-                'teacher_id' => $teachers[1]->id,
+                'teacher_id' => $teachers[2]->id,
                 'noted_at' => '2026-10-02 09:15:00',
                 'observed_behavior' => 'Berbagi bekal biskuit dengan teman sebangku yang lupa membawa makanan ringan.',
                 'interpretation' => 'Menunjukkan sikap kemurahan hati dan kepekaan sosial emosional yang tinggi.',
@@ -351,7 +358,7 @@ class DatabaseSeeder extends Seeder
             ],
             [
                 'student_id' => $students[40]->id,
-                'teacher_id' => $teachers[1]->id,
+                'teacher_id' => $teachers[2]->id,
                 'noted_at' => '2026-10-03 10:00:00',
                 'observed_behavior' => 'Berani mengajukan pertanyaan mengenai proses terjadinya hujan saat sesi sains sederhana.',
                 'interpretation' => 'Rasa ingin tahu kognitif sangat aktif dan daya kritis berkembang baik.',
@@ -359,7 +366,7 @@ class DatabaseSeeder extends Seeder
             ],
             [
                 'student_id' => $students[41]->id,
-                'teacher_id' => $teachers[1]->id,
+                'teacher_id' => $teachers[2]->id,
                 'noted_at' => '2026-10-04 09:30:00',
                 'observed_behavior' => 'Melompat dengan satu kaki bergantian melewati 5 rintangan simpai tanpa terjatuh.',
                 'interpretation' => 'Keseimbangan dan koordinasi motorik kasar berkembang sangat baik.',
@@ -367,7 +374,7 @@ class DatabaseSeeder extends Seeder
             ],
             [
                 'student_id' => $students[42]->id,
-                'teacher_id' => $teachers[1]->id,
+                'teacher_id' => $teachers[2]->id,
                 'noted_at' => '2026-10-05 10:15:00',
                 'observed_behavior' => 'Menuliskan huruf vokal namanya sendiri pada kertas gambar dengan proporsi yang cukup rapi.',
                 'interpretation' => 'Pra-keaksaraan dan kontrol pensil motorik halus telah matang.',
@@ -375,7 +382,7 @@ class DatabaseSeeder extends Seeder
             ],
             [
                 'student_id' => $students[43]->id,
-                'teacher_id' => $teachers[1]->id,
+                'teacher_id' => $teachers[2]->id,
                 'noted_at' => '2026-10-08 09:00:00',
                 'observed_behavior' => 'Mengantre giliran mencuci tangan dengan sabun secara tertib tanpa mendahului teman.',
                 'interpretation' => 'Kedisiplinan dan kepatuhan terhadap aturan sosial kelas sangat baik.',
@@ -383,7 +390,7 @@ class DatabaseSeeder extends Seeder
             ],
             [
                 'student_id' => $students[44]->id,
-                'teacher_id' => $teachers[1]->id,
+                'teacher_id' => $teachers[2]->id,
                 'noted_at' => '2026-10-09 10:30:00',
                 'observed_behavior' => 'Menyusun balok kayu menjadi replika gedung bertingkat dengan keseimbangan simetris.',
                 'interpretation' => 'Kemampuan spasial dan konsentrasi kerja mandiri sangat tekun.',

@@ -202,7 +202,6 @@ export default function RoleLayout({
                                         ref={el => { navItemRefs.current[idx] = el; }}
                                         type="button"
                                         onClick={() => {
-                                            handleNavClick(idx);
                                             setOpenDropdown(isOpen ? null : item.label);
                                         }}
                                         aria-expanded={isOpen}
@@ -333,8 +332,8 @@ export default function RoleLayout({
                         )}
                         <section>
                             <h3>Akun</h3>
-                            <Link href="/ganti-kata-sandi">Ganti kata sandi</Link>
-                            <Link href="/logout" method="post" as="button">
+                            <Link href="/ganti-kata-sandi" onClick={() => setMenuOpen(false)}>Ganti kata sandi</Link>
+                            <Link href="/logout" method="post" as="button" onClick={() => setMenuOpen(false)}>
                                 Keluar
                             </Link>
                         </section>

@@ -9,6 +9,7 @@ use App\Models\CashLedgerEntry;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
@@ -30,7 +31,10 @@ class PaymentVerificationService
         if (! array_key_exists('amount_transferred', $data) || $data['amount_transferred'] === null || $data['amount_transferred'] === '' || ! array_key_exists('transfer_date', $data) || ! $data['transfer_date']) {
             throw ValidationException::withMessages(['amount_transferred' => 'Nominal transfer wajib diisi.', 'transfer_date' => 'Tanggal transfer wajib diisi.']);
         }
-        if ((int) $data['amount_transferred'] < 0 || now()->parse($data['transfer_date'])->isFuture()) {
+        if ((int) $data['amount_transferred'] < 0) {
+            throw ValidationException::withMessages(['amount_transferred' => 'Nominal transfer tidak boleh negatif.']);
+        }
+        if (Carbon::parse($data['transfer_date'], 'Asia/Jakarta')->startOfDay()->gt(now('Asia/Jakarta')->startOfDay())) {
             throw ValidationException::withMessages(['transfer_date' => 'Tanggal transfer tidak boleh di masa depan.']);
         }
 
@@ -58,7 +62,7 @@ class PaymentVerificationService
                     'proof_path' => $path,
                     'amount_transferred' => (int) $data['amount_transferred'],
                     'transfer_date' => $data['transfer_date'],
-                    'sender_name' => $data['sender_name'] ?? $guardian->guardian?->name ?? $guardian->name,
+                    'sender_name' => filled($data['sender_name'] ?? null) ? trim((string) $data['sender_name']) : ($guardian->guardian?->name ?? $guardian->name),
                     'note' => $data['note'] ?? null,
                     'status' => PaymentStatus::Pending,
                 ]);
@@ -87,7 +91,7 @@ class PaymentVerificationService
             abort(403);
         }
 
-        $now = now();
+        $now = now('Asia/Jakarta');
         $lockKey = sprintf('receipt-%04d-%02d', $now->year, $now->month);
 
         try {

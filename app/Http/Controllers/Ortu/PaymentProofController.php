@@ -25,10 +25,15 @@ class PaymentProofController extends Controller
                 ]);
             }
 
-            return $disk->download($payment->proof_path);
+            return $disk->download($payment->proof_path, 'bukti-pembayaran.'.pathinfo($payment->proof_path, PATHINFO_EXTENSION), [
+                'Cache-Control' => 'private, no-store',
+                'X-Content-Type-Options' => 'nosniff',
+            ]);
         }
 
-        // Fallback simulated bank transfer receipt for demo / missing files
+        abort_if(app()->isProduction(), 404);
+
+        // Fallback simulated bank transfer receipt for demo environments when seeded file is absent
         $amount = number_format($payment->amount_transferred ?: ($payment->invoice?->net_amount ?? 0), 0, ',', '.');
         $sender = htmlspecialchars($payment->sender_name ?? 'Orang Tua', ENT_QUOTES, 'UTF-8');
         $date = $payment->transfer_date ? $payment->transfer_date->format('d/m/Y') : date('d/m/Y');
@@ -40,10 +45,10 @@ class PaymentProofController extends Controller
         <svg xmlns="http://www.w3.org/2000/svg" width="600" height="800" viewBox="0 0 600 800">
             <rect width="600" height="800" fill="#F5F5F7"/>
             <rect x="30" y="30" width="540" height="740" rx="24" fill="#FFFFFF" stroke="#E5E5EA" stroke-width="2"/>
-            <rect x="30" y="30" width="540" height="100" rx="24" fill="#0071E3"/>
-            <rect x="30" y="100" width="540" height="30" fill="#0071E3"/>
+            <rect x="30" y="30" width="540" height="100" rx="24" fill="#1C3C84"/>
+            <rect x="30" y="100" width="540" height="30" fill="#1C3C84"/>
             <text x="300" y="75" font-family="-apple-system, BlinkMacSystemFont, 'Inter', sans-serif" font-size="20" font-weight="bold" fill="#FFFFFF" text-anchor="middle">BUKTI TRANSFER BANK</text>
-            <text x="300" y="105" font-family="-apple-system, BlinkMacSystemFont, 'Inter', sans-serif" font-size="13" fill="#E8F1FD" text-anchor="middle">TRANSAKSI BERHASIL · DATA DEMO</text>
+            <text x="300" y="105" font-family="-apple-system, BlinkMacSystemFont, 'Inter', sans-serif" font-size="13" fill="#E8EDF7" text-anchor="middle">TRANSAKSI BERHASIL · DATA DEMO</text>
             <circle cx="300" cy="180" r="32" fill="#E4F6EA"/>
             <path d="M290 180 L297 187 L312 172" stroke="#1D7A3C" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
             <text x="300" y="245" font-family="-apple-system, BlinkMacSystemFont, 'Inter', sans-serif" font-size="14" fill="#6E6E73" text-anchor="middle">Jumlah Transfer</text>
@@ -56,16 +61,17 @@ class PaymentProofController extends Controller
             <text x="60" y="460" font-family="sans-serif" font-size="14" fill="#6E6E73">Tanggal Transfer</text>
             <text x="540" y="460" font-family="sans-serif" font-size="14" font-weight="600" fill="#1D1D1F" text-anchor="end">{$date}</text>
             <text x="60" y="510" font-family="sans-serif" font-size="14" fill="#6E6E73">No. Referensi</text>
-            <text x="540" y="510" font-family="sans-serif" font-size="13" font-family="monospace" fill="#1D1D1F" text-anchor="end">{$ref}</text>
+            <text x="540" y="510" font-family="monospace" font-size="13" fill="#1D1D1F" text-anchor="end">{$ref}</text>
             <rect x="60" y="570" width="480" height="90" rx="16" fill="#F5F5F7"/>
             <text x="300" y="605" font-family="sans-serif" font-size="13" font-weight="600" fill="#1D1D1F" text-anchor="middle">Bukti Transfer Digital (Simulasi Sistem)</text>
             <text x="300" y="630" font-family="sans-serif" font-size="12" fill="#6E6E73" text-anchor="middle">Dokumen ini adalah replika otomatis untuk demonstrasi verifikasi.</text>
-            <text x="300" y="730" font-family="sans-serif" font-size="11" fill="#86868B" text-anchor="middle">{$appName} · Sistem Keuangan {$schoolName}</text>
+            <text x="300" y="730" font-family="sans-serif" font-size="11" fill="#5B6478" text-anchor="middle">{$appName} · Sistem Keuangan {$schoolName}</text>
         </svg>
         SVG;
 
         return response($svg, 200, [
             'Content-Type' => 'image/svg+xml',
+            'Content-Security-Policy' => "default-src 'none'; sandbox",
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);

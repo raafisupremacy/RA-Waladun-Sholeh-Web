@@ -13,6 +13,13 @@ type Props = { invoice: Invoice };
 const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const money = (value: number) => `Rp ${value.toLocaleString('id-ID')}`;
 const date = (value?: string | null, withTime = false) => value ? new Date(value).toLocaleDateString('id-ID', withTime ? { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+const localToday = () => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+};
 
 export default function InvoiceDetail({ invoice }: Props) {
     const p = usePage().props as { appName?: string; schoolSettings?: Record<string, string>; flash?: { success?: string } };
@@ -94,7 +101,15 @@ export default function InvoiceDetail({ invoice }: Props) {
                         <div className="proof-file">
                             {form.data.proof.type === 'application/pdf' ? 'PDF' : <img src={preview} alt="Pratinjau bukti pembayaran" />}
                             <span>{form.data.proof.name}</span>
-                            <button type="button" onClick={() => form.setData('proof', null)}>Ganti file</button>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    form.setData('proof', null);
+                                    if (galleryRef.current) galleryRef.current.value = '';
+                                }}
+                            >
+                                Ganti file
+                            </button>
                         </div>
                     ) : (
                         <>
@@ -112,7 +127,7 @@ export default function InvoiceDetail({ invoice }: Props) {
                 </label>
                 <label className="form-field">
                     Tanggal transfer
-                    <input type="date" max={new Date().toISOString().slice(0, 10)} value={form.data.transfer_date} onChange={event => form.setData('transfer_date', event.target.value)} required />
+                    <input type="date" max={localToday()} value={form.data.transfer_date} onChange={event => form.setData('transfer_date', event.target.value)} required />
                 </label>
                 <label className="form-field">
                     Nama pengirim (opsional)
@@ -169,6 +184,8 @@ export default function InvoiceDetail({ invoice }: Props) {
                 </div>
             </section>
 
+            {p.flash?.success && <p className="notice" role="status">{p.flash.success}</p>}
+
             <section className="parent-invoice-detail-grid">
                 <div className="parent-invoice-action-tile">
                     {invoice.status === 'belum_bayar' && uploadTile}
@@ -224,15 +241,13 @@ export default function InvoiceDetail({ invoice }: Props) {
                 {detailTile}
             </section>
 
-            {p.flash?.success && <p className="notice" role="status">{p.flash.success}</p>}
-
             {/* In-page Lightbox Dialog for viewing proof without downloading */}
             {lightboxOpen && payment?.proof_url && typeof document !== 'undefined' && createPortal(
                 <div
                     role="dialog"
                     aria-modal="true"
                     aria-label="Pratinjau Bukti Transfer"
-                    className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-xs overflow-hidden"
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-sm overflow-hidden"
                     onClick={() => setLightboxOpen(false)}
                 >
                     <div
@@ -259,7 +274,7 @@ export default function InvoiceDetail({ invoice }: Props) {
                                 <img
                                     src={`${payment.proof_url}?preview=1`}
                                     alt="Bukti transfer penuh"
-                                    className="max-h-[70vh] w-auto max-w-full object-contain rounded-lg shadow-xs"
+                                    className="max-h-[70vh] w-auto max-w-full object-contain rounded-lg shadow-sm"
                                 />
                             )}
                         </div>

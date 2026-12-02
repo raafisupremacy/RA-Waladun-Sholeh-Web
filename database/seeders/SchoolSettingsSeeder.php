@@ -23,7 +23,7 @@ class SchoolSettingsSeeder extends Seeder
         ];
 
         foreach ($settings as $key => $value) {
-            SchoolSetting::updateOrCreate(['key' => $key], ['value' => $value]);
+            SchoolSetting::firstOrCreate(['key' => $key], ['value' => $value]);
         }
     }
 }

@@ -18,10 +18,11 @@ class DevelopmentController extends Controller
         $activeStudent = $context->resolve($r);
         $studentId = $activeStudent?->id;
 
-        $month = (int) ($r->integer('month') ?: now()->month);
-        $year = (int) ($r->integer('year') ?: now()->year);
+        $nowJakarta = now('Asia/Jakarta');
+        $month = max(1, min(12, (int) ($r->integer('month') ?: $nowJakarta->month)));
+        $year = max(2000, min(2100, (int) ($r->integer('year') ?: $nowJakarta->year)));
 
-        $dateCarbon = Carbon::createFromDate($year, $month, 1);
+        $dateCarbon = Carbon::createFromDate($year, $month, 1, 'Asia/Jakarta');
         $monthName = $dateCarbon->locale('id')->translatedFormat('F Y');
 
         $activeEnrollment = $activeStudent?->enrollments()
@@ -63,7 +64,7 @@ class DevelopmentController extends Controller
                 return [
                     'id' => $note->id,
                     'noted_at' => $note->noted_at?->toISOString(),
-                    'noted_at_formatted' => $note->noted_at ? Carbon::parse($note->noted_at)->locale('id')->translatedFormat('l, j M Y · H.i').' WIB' : '',
+                    'noted_at_formatted' => $note->noted_at ? Carbon::parse($note->noted_at)->timezone('Asia/Jakarta')->locale('id')->translatedFormat('l, j M Y · H.i').' WIB' : '',
                     'observed_behavior' => $note->observed_behavior,
                     'interpretation' => $note->interpretation,
                     'follow_up' => $note->follow_up,

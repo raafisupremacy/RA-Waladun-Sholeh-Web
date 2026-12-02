@@ -1,5 +1,5 @@
-import { Head, router, usePage } from '@inertiajs/react';
-import PrincipalLayout from '@/Layouts/PrincipalLayout';
+import { Head, router } from '@inertiajs/react';
+import { getPrincipalLayout } from '@/Layouts/PrincipalLayout';
 import BigNumber from '@/Components/BigNumber';
 import ResponsiveTable from '@/Components/ResponsiveTable';
 import CustomSelect from '@/Components/CustomSelect';
@@ -104,8 +104,6 @@ export default function Dashboard({
     overdue,
     semesterProgress,
 }: Props) {
-    const p = usePage().props as { appName?: string; schoolSettings?: Record<string, string> };
-
     const effectiveStartYear = startYear ?? (month >= 7 ? year : year - 1);
     const effectiveEndYear = endYear ?? (month >= 7 ? year + 1 : year);
 
@@ -159,7 +157,7 @@ export default function Dashboard({
     const totalOverdueAmount = overdue.reduce((acc, curr) => acc + curr.amount, 0);
 
     return (
-        <PrincipalLayout appName={p.appName} schoolName={p.schoolSettings?.school_name}>
+        <>
             <Head title="Dashboard kepala sekolah" />
 
             {/* Top Bar with Filter */}
@@ -170,7 +168,7 @@ export default function Dashboard({
                     </h1>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                     <CustomSelect
                         value={month}
                         onChange={(val) => handleFilterChange(Number(val), academicYearId)}
@@ -395,8 +393,10 @@ export default function Dashboard({
                     </div>
                 )}
             </section>
-        </PrincipalLayout>
+        </>
     );
 }
+
+Dashboard.layout = getPrincipalLayout;
 
 

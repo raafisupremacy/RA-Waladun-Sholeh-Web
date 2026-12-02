@@ -9,6 +9,7 @@ use App\Models\Student;
 use App\Services\ReportService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 
 class StudentReportController extends Controller
@@ -35,7 +36,7 @@ class StudentReportController extends Controller
             ? $requestedStudentId
             : $students->first()?->id;
         $student = $studentId ? Student::find($studentId) : null;
-        $period = $request->input('period', 'semester_1');
+        $period = in_array($request->input('period'), ['semester_1', 'semester_2'], true) ? $request->input('period') : 'semester_1';
 
         $report = ($student && $year) ? $reports->studentReport($student, $year, $period) : null;
 
@@ -61,10 +62,11 @@ class StudentReportController extends Controller
                 ->where('status', 'aktif')
                 ->where('classroom_id', $request->integer('classroom_id'))))
             ->firstOrFail();
-        $period = $request->input('period', 'semester_1');
+        $period = in_array($request->input('period'), ['semester_1', 'semester_2'], true) ? $request->input('period') : 'semester_1';
+        $safeNis = Str::slug($student->nis) ?: (string) $student->id;
 
         return Pdf::loadView('exports.student-report', [
             'report' => $reports->studentReport($student, $year, $period),
-        ])->setPaper('a4')->download('rapor-'.$student->nis.'.pdf');
+        ])->setPaper('a4')->download("rapor-{$safeNis}.pdf");
     }
 }

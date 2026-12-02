@@ -77,7 +77,7 @@
     <div class="header">
         <div class="school-name">{{ $school_name ?? '' }}</div>
         <div class="title">{{ $title ?? 'Laporan Keuangan Sekolah' }}</div>
-        <div class="meta">Dicetak pada: {{ now()->locale('id')->isoFormat('D MMMM Y, HH:mm') }} WIB</div>
+        <div class="meta">Dicetak pada: {{ now('Asia/Jakarta')->locale('id')->isoFormat('D MMMM Y, HH:mm') }} WIB</div>
     </div>
 
     @if(($tab ?? 'rekap') === 'tunggakan')

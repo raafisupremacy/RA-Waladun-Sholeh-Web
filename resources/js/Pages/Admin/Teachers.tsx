@@ -233,11 +233,64 @@ export default function Teachers({
                     </div>
                 ) : (
                     <>
-                        {/* Table View with non-wrapping columns */}
-                        <div className="overflow-x-auto mt-2">
+                        {/* Mobile Card List */}
+                        <div className="lg:hidden divide-y divide-stone-100 mt-2">
+                            {teachers.data.map(teacher => {
+                                const status = teacher.account_status ?? (teacher.is_active ? 'aktif' : 'nonaktif');
+                                return (
+                                    <article key={teacher.id} className="py-4 space-y-3">
+                                        <div className="flex items-start justify-between gap-3">
+                                            <div className="min-w-0">
+                                                <h3 className="font-semibold text-stone-900 text-base break-words">{teacher.name}</h3>
+                                                <p className="text-sm text-stone-500 font-mono">{teacher.nip}</p>
+                                            </div>
+                                            <StatusCapsule status={status} />
+                                        </div>
+                                        <div className="text-sm text-stone-600 space-y-1">
+                                            <p className="break-all">{teacher.email}</p>
+                                            <p>{teacher.phone || '—'}</p>
+                                            <p>
+                                                {teacher.classroom ? (
+                                                    <span className="font-medium text-stone-800">
+                                                        {teacher.classroom} · {teacher.classroom_role === 'wali_kelas' ? 'Wali kelas' : 'Guru pendamping'}
+                                                    </span>
+                                                ) : (
+                                                    <span className="text-stone-500 italic">Belum ada kelas</span>
+                                                )}
+                                            </p>
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                                            <button
+                                                type="button"
+                                                onClick={() => openEditTeacher(teacher)}
+                                                className="px-3.5 py-1.5 rounded-full text-sm font-semibold border border-stone-200 text-[var(--primary)] hover:bg-stone-50"
+                                            >Ubah</button>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleOpenAssignClass(teacher)}
+                                                className="px-3.5 py-1.5 rounded-full text-sm font-semibold bg-blue-50 text-[var(--primary)] hover:bg-blue-100"
+                                            >{teacher.classroom ? 'Ubah kelas' : 'Tugaskan kelas'}</button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setAccountAction(teacher)}
+                                                className="px-3.5 py-1.5 rounded-full text-sm font-semibold border border-stone-200 text-stone-700 hover:bg-stone-50"
+                                            >{teacher.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setSelectedTeacher(teacher)}
+                                                className="px-3.5 py-1.5 rounded-full text-sm font-medium border border-stone-200 text-stone-600 hover:text-stone-900"
+                                            >Reset kata sandi</button>
+                                        </div>
+                                    </article>
+                                );
+                            })}
+                        </div>
+
+                        {/* Desktop Table View */}
+                        <div className="hidden lg:block overflow-x-auto mt-2">
                             <table className="w-full text-left border-collapse">
                                 <thead>
-                                    <tr className="border-b border-stone-100 text-xs font-semibold uppercase tracking-wider text-stone-400 whitespace-nowrap">
+                                    <tr className="border-b border-stone-100 text-xs font-semibold uppercase tracking-wider text-stone-500 whitespace-nowrap">
                                         <th className="py-4 px-4">Nama</th>
                                         <th className="py-4 px-4">NIP</th>
                                         <th className="py-4 px-4">Email</th>
@@ -254,53 +307,47 @@ export default function Teachers({
                                         return (
                                             <tr key={teacher.id} className="hover:bg-stone-50/70 transition-colors whitespace-nowrap">
                                                 <td className="py-4 px-4 font-semibold text-stone-900">{teacher.name}</td>
-                                                <td className="py-4 px-4 text-stone-500 font-mono text-xs">{teacher.nip}</td>
-                                                <td className="py-4 px-4 text-stone-600 text-xs">{teacher.email}</td>
+                                                <td className="py-4 px-4 text-stone-500 font-mono text-sm">{teacher.nip}</td>
+                                                <td className="py-4 px-4 text-stone-600 text-sm">{teacher.email}</td>
                                                 <td className="py-4 px-4 text-stone-600">{teacher.phone || '—'}</td>
                                                 <td className="py-4 px-4 text-stone-800">
                                                     {teacher.classroom ? (
                                                         <div className="flex flex-col">
                                                             <span className="font-semibold text-stone-900">{teacher.classroom}</span>
-                                                            <span className="text-[11px] text-stone-500 font-medium">
+                                                            <span className="text-xs text-stone-500 font-medium">
                                                                 {teacher.classroom_role === 'wali_kelas' ? 'Wali kelas' : 'Guru pendamping'}
                                                             </span>
                                                         </div>
                                                     ) : (
-                                                        <span className="text-stone-400 italic text-xs">Belum ada kelas</span>
+                                                        <span className="text-stone-500 italic text-sm">Belum ada kelas</span>
                                                     )}
                                                 </td>
                                                 <td className="py-4 px-4">
-                                                    {status === 'belum_masuk' ? (
-                                                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
-                                                            Belum pernah masuk
-                                                        </span>
-                                                    ) : (
-                                                        <StatusCapsule status={status} />
-                                                    )}
+                                                    <StatusCapsule status={status} />
                                                 </td>
                                                 <td className="py-4 px-4 text-right">
                                                     <div className="flex items-center justify-end gap-2.5">
                                                         <button
                                                             type="button"
                                                             onClick={() => openEditTeacher(teacher)}
-                                                            className="text-xs font-semibold text-[var(--primary)] hover:underline"
+                                                            className="text-sm font-semibold text-[var(--primary)] hover:underline"
                                                         >Ubah</button>
                                                         <button
                                                             type="button"
                                                             onClick={() => setAccountAction(teacher)}
-                                                            className="text-xs font-semibold text-stone-600 hover:underline"
+                                                            className="text-sm font-semibold text-stone-600 hover:underline"
                                                         >{teacher.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
                                                         <button
                                                             type="button"
                                                             onClick={() => handleOpenAssignClass(teacher)}
-                                                            className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-blue-50 text-[var(--primary)] hover:bg-blue-100 transition-colors shadow-2xs"
+                                                            className="px-3.5 py-1.5 rounded-full text-sm font-semibold bg-blue-50 text-[var(--primary)] hover:bg-blue-100 transition-colors shadow-sm"
                                                         >
                                                             {teacher.classroom ? 'Ubah kelas' : 'Tugaskan kelas'}
                                                         </button>
                                                         <button
                                                             type="button"
                                                             onClick={() => setSelectedTeacher(teacher)}
-                                                            className="text-xs font-medium text-stone-500 hover:text-stone-900 transition-colors"
+                                                            className="text-sm font-medium text-stone-500 hover:text-stone-900 transition-colors"
                                                         >
                                                             Reset kata sandi
                                                         </button>
@@ -361,7 +408,7 @@ export default function Teachers({
             {drawerOpen && typeof document !== 'undefined' && createPortal(
                 <div className="fixed inset-0 z-50 overflow-hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
                     <div
-                        className="fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity"
+                        className="fixed inset-0 bg-black/40 backdrop-blur-sm transition-opacity"
                         onClick={() => {
                             if (!form.processing) setDrawerOpen(false);
                         }}
@@ -530,7 +577,7 @@ export default function Teachers({
             {/* Modal Atur Penugasan Kelas */}
             {assignModalOpen && assignTeacher && typeof document !== 'undefined' && createPortal(
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/40 backdrop-blur-xs overflow-hidden"
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/40 backdrop-blur-sm overflow-hidden"
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="assign-class-title"
@@ -634,13 +681,13 @@ export default function Teachers({
                                             value={assignForm.data.role}
                                             onChange={val => assignForm.setData('role', String(val))}
                                             options={[
-                                                { value: 'pendamping', label: 'Guru pendamping (Co-teacher)' },
+                                                { value: 'pendamping', label: 'Guru pendamping' },
                                                 { value: 'wali_kelas', label: 'Wali kelas utama' },
                                             ]}
                                         />
                                         {assignForm.data.role === 'wali_kelas' && (
-                                            <p className="mt-2 text-xs text-amber-800 bg-amber-50 p-2.5 rounded-xl border border-amber-200/70">
-                                                Jika kelas sudah memiliki wali kelas, guru lama akan otomatis disesuaikan menjadi guru pendamping.
+                                            <p className="mt-2 text-sm text-amber-800 bg-amber-50 p-2.5 rounded-xl border border-amber-200/70">
+                                                Jika kelas sudah memiliki wali kelas, guru lama akan dilepas dari kelas ini.
                                             </p>
                                         )}
                                     </div>

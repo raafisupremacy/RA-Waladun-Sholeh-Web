@@ -61,83 +61,94 @@ export default function Invoices({ invoices, students, activeStudentId, academic
             </BottomSheet>
 
             {/* Top Segment / Hero Container (White Surface) */}
-            <section className="w-full bg-[var(--surface)] pt-10 pb-12 md:pt-14 md:pb-16 border-b border-[var(--separator)]">
-                <div className="max-w-[760px] mx-auto px-4 md:px-0 flex flex-col items-start">
-                    <h1 className="text-4xl md:text-[56px] font-semibold text-[var(--text)] tracking-tight leading-none m-0">
-                        Tagihan
-                    </h1>
+            <section className="w-full bg-[var(--surface)] pt-8 pb-8 sm:pt-12 sm:pb-12 border-b border-[var(--separator)]">
+                <div className="w-full max-w-[840px] mx-auto px-5 sm:px-8 flex flex-col gap-6">
+                    <div className="flex flex-col gap-2">
+                        <h1 className="text-[34px] sm:text-[44px] font-semibold text-[var(--text)] tracking-tight leading-[1.1] m-0">
+                            Tagihan
+                        </h1>
 
-                    <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[var(--text-2)] text-base md:text-lg">
-                        <span>
-                            {student?.name ?? 'Belum ada anak aktif'} · {student?.classroom ?? 'Belum ada kelompok'}
-                        </span>
-                        {student && students.length > 1 && (
-                            <button
-                                type="button"
-                                onClick={() => setSwitching(true)}
-                                className="parent-switcher"
-                                aria-label="Pilih profil anak"
-                            >
-                                <ArrowLeftRight size={13} strokeWidth={2.2} aria-hidden="true" />
-                                <span>Pilih Anak</span>
-                            </button>
+                        <div className="flex flex-wrap items-center gap-2.5 text-[var(--text-2)] text-[15px] sm:text-[17px]">
+                            <span>
+                                {student?.name ?? 'Belum ada anak aktif'} · {student?.classroom ?? 'Belum ada kelompok'}
+                            </span>
+                            {student && students.length > 1 && (
+                                <button
+                                    type="button"
+                                    onClick={() => setSwitching(true)}
+                                    className="parent-switcher"
+                                    aria-label="Pilih profil anak"
+                                >
+                                    <ArrowLeftRight size={13} strokeWidth={2.2} aria-hidden="true" />
+                                    <span>Pilih Anak</span>
+                                </button>
+                            )}
+                        </div>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-5 pt-1">
+                        <div className="flex items-baseline gap-3">
+                            <span className="text-[48px] sm:text-[60px] font-semibold text-[var(--text)] tabular-nums tracking-tight leading-none">
+                                {unpaidCount}
+                            </span>
+                            <span className="text-[16px] sm:text-[18px] text-[var(--text-2)] font-normal leading-snug">
+                                tagihan belum dibayar
+                            </span>
+                        </div>
+
+                        {academicYears.length > 0 && (
+                            <div className="w-fit max-w-full shrink-0">
+                                <SegmentedControl
+                                    options={academicYears.map(year => year.name)}
+                                    value={academicYears.find(year => year.id === selectedAcademicYearId)?.name ?? ''}
+                                    onChange={name => {
+                                        const year = academicYears.find(item => item.name === name);
+                                        if (year) selectYear(year.id);
+                                    }}
+                                />
+                            </div>
                         )}
-                    </div>
-
-                    <div className="mt-8 flex items-baseline gap-3.5">
-                        <span className="text-5xl md:text-[72px] font-semibold text-[var(--text)] tabular-nums tracking-tight leading-none">
-                            {unpaidCount}
-                        </span>
-                        <span className="text-base md:text-xl text-[var(--text-2)] font-normal leading-none">
-                            tagihan belum dibayar
-                        </span>
-                    </div>
-
-                    <div className="mt-7 w-full max-w-[280px]">
-                        <SegmentedControl
-                            options={academicYears.map(year => year.name)}
-                            value={academicYears.find(year => year.id === selectedAcademicYearId)?.name ?? ''}
-                            onChange={name => {
-                                const year = academicYears.find(item => item.name === name);
-                                if (year) selectYear(year.id);
-                            }}
-                        />
                     </div>
                 </div>
             </section>
 
             {/* List Section (Canvas Gray Surface) */}
-            <section className="w-full bg-[var(--bg)] py-10 md:py-14 min-h-[420px]">
-                <div className="max-w-[760px] mx-auto px-4 md:px-0 flex flex-col">
+            <section className="w-full flex-1 bg-[var(--bg)] py-8 sm:py-12">
+                <div className="w-full max-w-[840px] mx-auto px-5 sm:px-8 flex flex-col">
                     {invoices.data.length === 0 ? (
-                        <div className="p-12 bg-white rounded-[24px] border border-[var(--separator)] text-center text-[var(--text-2)] shadow-2xs">
+                        <div className="p-10 sm:p-12 bg-white rounded-[20px] sm:rounded-[24px] border border-[var(--separator)] text-center text-[var(--text-2)]">
                             <EmptyState>Belum ada tagihan untuk tahun ajaran ini.</EmptyState>
                         </div>
                     ) : (
-                        <div className="w-full bg-white rounded-[24px] border border-[var(--separator)] overflow-hidden flex flex-col divide-y divide-[var(--separator)] shadow-2xs">
+                        <div className="w-full bg-white rounded-[20px] sm:rounded-[24px] border border-[var(--separator)] overflow-hidden flex flex-col divide-y divide-[var(--separator)]">
                             {invoices.data.map(invoice => (
                                 <Link
                                     key={invoice.id}
                                     href={`/ortu/tagihan/${invoice.id}`}
-                                    className="min-h-[88px] px-6 py-4 flex items-center justify-between hover:bg-[#FAFAFC] transition-colors group"
+                                    className="min-h-[84px] px-5 sm:px-7 py-4 sm:py-5 flex items-center justify-between gap-4 hover:bg-[#FAFAFC] transition-colors group"
                                 >
-                                    <div className="flex flex-col justify-center gap-1 min-w-0 pr-4">
-                                        <span className="text-lg md:text-[19px] font-semibold text-[var(--text)] leading-tight truncate">
+                                    <div className="flex flex-col justify-center gap-1.5 min-w-0 flex-1">
+                                        <span className="text-[17px] sm:text-[18px] font-semibold text-[var(--text)] leading-snug">
                                             {months[invoice.period_month - 1]} {invoice.period_year}
                                         </span>
-                                        <div className="flex items-center gap-2 flex-wrap text-sm leading-snug">
-                                            <span className="font-medium text-[var(--text)]">
+                                        <div className="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-2 text-[14px] sm:text-[15px] leading-snug">
+                                            <span className="font-semibold text-[var(--text)] tabular-nums shrink-0">
                                                 {money(invoice.net_amount)}
                                             </span>
-                                            <span className="text-[var(--separator)] select-none">·</span>
+                                            <span className="hidden sm:inline text-[var(--separator)] select-none" aria-hidden="true">·</span>
                                             <span className={invoice.status === 'ditolak' ? 'text-[#C4271B] font-medium' : 'text-[var(--text-2)]'}>
                                                 {statusNote(invoice)}
                                             </span>
                                         </div>
+                                        <div className="sm:hidden pt-1">
+                                            <StatusCapsule status={invoice.status} />
+                                        </div>
                                     </div>
-                                    <div className="flex items-center gap-3.5 shrink-0">
-                                        <StatusCapsule status={invoice.status} />
-                                        <ChevronRight size={18} className="text-[var(--text-3)] group-hover:text-[var(--text)] transition-colors" />
+                                    <div className="flex items-center gap-3 shrink-0">
+                                        <span className="hidden sm:inline-flex">
+                                            <StatusCapsule status={invoice.status} />
+                                        </span>
+                                        <ChevronRight size={18} className="text-[var(--text-3)] group-hover:text-[var(--text)] transition-colors" aria-hidden="true" />
                                     </div>
                                 </Link>
                             ))}
@@ -145,14 +156,16 @@ export default function Invoices({ invoices, students, activeStudentId, academic
                     )}
 
                     {invoices.data.length > 0 && (
-                        <p className="text-center text-xs md:text-sm text-[var(--text-2)] mt-6">
+                        <p className="text-center text-[14px] text-[var(--text-2)] mt-6">
                             Ketuk baris tagihan untuk melihat rincian pembayaran atau mengunggah ulang bukti.
                         </p>
                     )}
 
-                    <div className="mt-6 flex justify-center">
-                        <Pagination page={invoices} />
-                    </div>
+                    {invoices.last_page > 1 && (
+                        <div className="mt-6 flex justify-center">
+                            <Pagination page={invoices} />
+                        </div>
+                    )}
                 </div>
             </section>
         </div>

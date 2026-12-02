@@ -166,7 +166,10 @@
             $bsb = $counts['BSB'] ?? 0;
             $mb = $counts['MB'] ?? 0;
             $bb = $counts['BB'] ?? 0;
-            $narrative = !empty($report['narratives'][$key]) ? implode(' ', $report['narratives'][$key]) : 'Belum ada data penilaian pada periode ini.';
+            $hasCounts = ($bsh + $bsb + $mb + $bb) > 0;
+            $narrative = !empty($report['narratives'][$key])
+                ? implode(' ', $report['narratives'][$key])
+                : ($hasCounts ? 'Belum ada catatan narasi khusus untuk aspek ini.' : 'Belum ada data penilaian pada periode ini.');
         @endphp
         <div class="aspect-box">
             <div class="aspect-title">{{ $info['title'] }}</div>

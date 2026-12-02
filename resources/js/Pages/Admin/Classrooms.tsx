@@ -308,18 +308,18 @@ export default function Classrooms({
 
             {/* Floating Selection Pill Bar */}
             {selectedStudents.length > 0 && (
-                <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-40">
-                    <div className="bg-white rounded-full shadow-[0_8px_30px_rgba(0,0,0,0.12)] border border-stone-200/90 px-6 py-3 flex items-center gap-4 whitespace-nowrap animate-in fade-in slide-in-from-bottom-2 duration-150">
+                <div className="fixed bottom-6 inset-x-4 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 z-50">
+                    <div className="bg-white rounded-3xl sm:rounded-full shadow-[0_8px_30px_rgba(0,0,0,0.12)] border border-stone-200/90 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-center gap-3 sm:gap-4 animate-in fade-in slide-in-from-bottom-2 duration-150">
                         <span className="text-sm font-bold text-stone-900">
                             {selectedStudents.length} siswa dipilih
                         </span>
 
-                        <span className="h-4 w-px bg-stone-200" />
+                        <span className="hidden sm:inline h-4 w-px bg-stone-200" />
 
                         <button
                             type="button"
                             onClick={() => setSelectedStudents([])}
-                            className="text-xs font-medium text-stone-500 hover:text-stone-800 transition-colors"
+                            className="text-sm font-medium text-stone-500 hover:text-stone-800 transition-colors"
                         >
                             Batal pilihan
                         </button>
@@ -328,7 +328,7 @@ export default function Classrooms({
                             <CustomSelect
                                 value={effectiveTargetId}
                                 onChange={val => setTargetClassId(String(val))}
-                                buttonClassName="text-xs h-8 px-3 bg-stone-50 border-stone-200"
+                                buttonClassName="text-sm h-10 px-3 bg-stone-50 border-stone-200"
                                 options={classrooms.map(c => ({
                                     value: String(c.id),
                                     label: c.name,
@@ -340,7 +340,7 @@ export default function Classrooms({
                             type="button"
                             onClick={handleOpenMoveConfirm}
                             disabled={moveForm.processing || !targetClassroom}
-                            className="px-5 py-2 rounded-full bg-[var(--primary)] text-white text-xs font-semibold hover:bg-[var(--primary-hover)] transition-colors shadow-sm disabled:opacity-50"
+                            className="px-5 py-2 rounded-full bg-[var(--primary)] text-white text-sm font-semibold hover:bg-[var(--primary-hover)] transition-colors shadow-sm disabled:opacity-50"
                         >
                             Pindahkan ke {targetClassroom?.name ?? 'Kelas tujuan'}
                         </button>
@@ -351,7 +351,7 @@ export default function Classrooms({
             {/* Ganti Wali Kelas Modal */}
             {editingClassroom && typeof document !== 'undefined' && createPortal(
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/40 backdrop-blur-xs overflow-hidden"
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/40 backdrop-blur-sm overflow-hidden"
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="replace-teacher-title"
@@ -447,7 +447,7 @@ export default function Classrooms({
             {/* Tambah Kelas Modal */}
             {createClassModalOpen && typeof document !== 'undefined' && createPortal(
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/40 backdrop-blur-xs overflow-hidden"
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/40 backdrop-blur-sm overflow-hidden"
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="create-class-title"

@@ -32,16 +32,42 @@ class DashboardController extends Controller
         }
 
         $summary = $reports->tuitionSummary($month, $periodYear, $year?->id);
-        $trend = $reports->activeStudentTrend($year?->id, 4);
+        $trendAsOf = $year?->end_date
+            ? now('Asia/Jakarta')->min(Carbon::parse($year->end_date, 'Asia/Jakarta')->endOfDay())
+            : now('Asia/Jakarta');
+        $trend = $reports->activeStudentTrend($year?->id, 4, $trendAsOf);
         $journalCompletion = $reports->journalCompletion($month, $periodYear, $year?->id);
         $overdue = $reports->overdueStudents(30, $year?->id);
         $settings = SchoolSetting::whereIn('key', ['semester_1_start', 'semester_1_end', 'semester_2_start', 'semester_2_end'])->pluck('value', 'key');
         $today = now('Asia/Jakarta')->startOfDay();
-        $semester = collect([['name' => 'Semester 1', 'start' => $settings['semester_1_start'] ?? null, 'end' => $settings['semester_1_end'] ?? null], ['name' => 'Semester 2', 'start' => $settings['semester_2_start'] ?? null, 'end' => $settings['semester_2_end'] ?? null]])->filter(fn ($s) => $s['start'] && $s['end'])->first(fn ($s) => $today->between(Carbon::parse($s['start']), Carbon::parse($s['end'])));
-        $semesterProgress = $semester ? ['name' => $semester['name'], 'start' => $semester['start'], 'end' => $semester['end'], 'days_total' => Carbon::parse($semester['start'])->diffInDays(Carbon::parse($semester['end'])) + 1, 'days_elapsed' => Carbon::parse($semester['start'])->diffInDays($today) + 1] : ['name' => $today->lt(Carbon::parse($settings['semester_1_start'] ?? '9999-01-01')) ? 'Semester 1 belum dimulai' : 'Semester telah berakhir'];
+        $sem1Start = ! empty($settings['semester_1_start']) ? Carbon::parse($settings['semester_1_start'], 'Asia/Jakarta')->startOfDay() : null;
+        $sem1End = ! empty($settings['semester_1_end']) ? Carbon::parse($settings['semester_1_end'], 'Asia/Jakarta')->startOfDay() : null;
+        $sem2Start = ! empty($settings['semester_2_start']) ? Carbon::parse($settings['semester_2_start'], 'Asia/Jakarta')->startOfDay() : null;
+        $sem2End = ! empty($settings['semester_2_end']) ? Carbon::parse($settings['semester_2_end'], 'Asia/Jakarta')->startOfDay() : null;
+
+        $semester = collect([
+            ['name' => 'Semester 1', 'start' => $sem1Start, 'end' => $sem1End, 'raw_start' => $settings['semester_1_start'] ?? null, 'raw_end' => $settings['semester_1_end'] ?? null],
+            ['name' => 'Semester 2', 'start' => $sem2Start, 'end' => $sem2End, 'raw_start' => $settings['semester_2_start'] ?? null, 'raw_end' => $settings['semester_2_end'] ?? null],
+        ])->filter(fn ($s) => $s['start'] && $s['end'])->first(fn ($s) => $today->between($s['start'], $s['end']));
+
+        if ($semester) {
+            $semesterProgress = [
+                'name' => $semester['name'],
+                'start' => $semester['raw_start'],
+                'end' => $semester['raw_end'],
+                'days_total' => (int) $semester['start']->diffInDays($semester['end']) + 1,
+                'days_elapsed' => (int) $semester['start']->diffInDays($today) + 1,
+            ];
+        } elseif ($sem1Start && $today->lt($sem1Start)) {
+            $semesterProgress = ['name' => 'Semester 1 belum dimulai'];
+        } elseif ($sem1End && $sem2Start && $today->gt($sem1End) && $today->lt($sem2Start)) {
+            $semesterProgress = ['name' => 'Libur antar semester'];
+        } else {
+            $semesterProgress = ['name' => 'Semester telah berakhir'];
+        }
 
         $activeStudentsCount = Student::where('status', 'aktif')
-            ->when($year?->id, fn ($q) => $q->whereHas('enrollments', fn ($e) => $e->where('academic_year_id', $year->id)))
+            ->when($year?->id, fn ($q) => $q->whereHas('enrollments', fn ($e) => $e->where('academic_year_id', $year->id)->where('status', 'aktif')))
             ->count();
 
         return Inertia::render('Kepsek/Dashboard', [

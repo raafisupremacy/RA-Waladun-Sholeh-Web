@@ -31,36 +31,42 @@ class AccountProvisioningService
     {
         Gate::forUser($actor)->authorize('create', Teacher::class);
 
-        return DB::transaction(function () use ($data, $actor) {
+        $result = DB::transaction(function () use ($data, $actor) {
             $password = Str::random(10).random_int(10, 99);
             $user = User::create(['name' => $data['name'], 'email' => $data['email'], 'password' => $password, 'must_change_password' => true, 'is_active' => true]);
             $user->assignRole('guru');
             $profile = Teacher::create(['user_id' => $user->id, 'name' => $data['name'], 'nip' => $data['nip'], 'phone' => $data['phone']]);
             if (! empty($data['classroom_id'])) {
-                $classroom = Classroom::findOrFail($data['classroom_id']);
+                $classroom = Classroom::whereHas('academicYear', fn ($q) => $q->where('is_active', true))->findOrFail($data['classroom_id']);
                 app(MasterDataService::class)->assignTeacherClassroom($profile, $classroom, $actor, 'wali_kelas');
             }
             $this->audit($actor, 'account_created', 'Teacher', $profile->id, ['user_id' => $user->id]);
-            $this->flashAccount($user, $password);
 
             return compact('user', 'profile', 'password');
         });
+
+        $this->flashAccount($result['user'], $result['password']);
+
+        return $result;
     }
 
     public function guardian(array $data, User $actor): array
     {
         Gate::forUser($actor)->authorize('create', Guardian::class);
 
-        return DB::transaction(function () use ($data, $actor) {
+        $result = DB::transaction(function () use ($data, $actor) {
             $password = Str::random(10).random_int(10, 99);
             $user = User::create(['name' => $data['name'], 'email' => $data['email'], 'password' => $password, 'must_change_password' => true, 'is_active' => true]);
             $user->assignRole('orang_tua');
             $profile = Guardian::create(['user_id' => $user->id, 'name' => $data['name'], 'phone' => $data['phone'], 'address' => $data['address']]);
             $this->audit($actor, 'account_created', 'Guardian', $profile->id, ['user_id' => $user->id]);
-            $this->flashAccount($user, $password);
 
             return compact('user', 'profile', 'password');
         });
+
+        DB::afterCommit(fn () => $this->flashAccount($result['user'], $result['password']));
+
+        return $result;
     }
 
     public function student(array $data, User $actor): Student
@@ -72,7 +78,9 @@ class AccountProvisioningService
             if (empty($data['guardian_id']) && empty($data['guardian_email'])) {
                 throw ValidationException::withMessages(['guardian_id' => 'Setiap siswa wajib memiliki orang tua atau wali.']);
             }
-            $student = Student::create(collect($data)->only(['nis', 'name', 'birth_date', 'gender', 'entry_year', 'status'])->all() + ['status' => 'aktif']);
+            $studentData = collect($data)->only(['nis', 'name', 'birth_date', 'gender', 'entry_year'])->all();
+            $studentData['status'] = $data['status'] ?? 'aktif';
+            $student = Student::create($studentData);
             Enrollment::create(['student_id' => $student->id, 'classroom_id' => $class->id, 'academic_year_id' => $class->academic_year_id, 'status' => 'aktif']);
             if (! empty($data['guardian_id'])) {
                 $student->guardians()->attach($data['guardian_id'], ['relationship' => $data['relationship'] ?? 'wali', 'is_primary' => true]);
@@ -92,6 +100,9 @@ class AccountProvisioningService
         $password = Str::random(10).random_int(10, 99);
         DB::transaction(function () use ($user, $actor, $password) {
             $user->forceFill(['password' => $password, 'must_change_password' => true, 'remember_token' => Str::random(60)])->save();
+            if (config('session.driver') === 'database') {
+                DB::table('sessions')->where('user_id', $user->id)->delete();
+            }
             $this->audit($actor, 'password_reset', 'User', $user->id);
         });
         $this->flashAccount($user, $password);

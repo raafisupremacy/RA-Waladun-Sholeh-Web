@@ -15,7 +15,7 @@ class Invoice extends Model
 
     protected $fillable = ['invoice_number', 'student_id', 'academic_year_id', 'period_month', 'period_year', 'amount', 'discount_amount', 'due_date', 'status', 'paid_at', 'verified_by', 'verified_at'];
 
-    protected $casts = ['status' => InvoiceStatus::class, 'due_date' => 'date', 'paid_at' => 'datetime', 'verified_at' => 'datetime'];
+    protected $casts = ['amount' => 'integer', 'discount_amount' => 'integer', 'period_month' => 'integer', 'period_year' => 'integer', 'status' => InvoiceStatus::class, 'due_date' => 'date', 'paid_at' => 'datetime', 'verified_at' => 'datetime'];
 
     public function student(): BelongsTo
     {

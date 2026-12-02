@@ -20,28 +20,43 @@ class AuditLogController extends Controller
         }
 
         if ($entityType = $request->string('entity_type')->trim()->value()) {
-            $query->where('entity_type', $entityType);
+            $query->whereIn('entity_type', [$entityType, 'App\\Models\\'.$entityType]);
         }
 
         if ($startDate = $request->input('start_date')) {
-            $query->whereDate('created_at', '>=', $startDate);
+            if (is_string($startDate) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $startDate)) {
+                $query->whereDate('created_at', '>=', $startDate);
+            }
         }
 
         if ($endDate = $request->input('end_date')) {
-            $query->whereDate('created_at', '<=', $endDate);
+            if (is_string($endDate) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $endDate)) {
+                $query->whereDate('created_at', '<=', $endDate);
+            }
         }
 
         if ($search = $request->string('search')->trim()->value()) {
-            $query->where(function ($q) use ($search) {
-                $q->where('action', 'like', "%{$search}%")
-                    ->orWhere('entity_type', 'like', "%{$search}%")
-                    ->orWhere('entity_id', 'like', "%{$search}%")
-                    ->orWhereHas('user', function ($u) use ($search) {
-                        $u->where('name', 'like', "%{$search}%")
-                            ->orWhere('email', 'like', "%{$search}%");
+            $like = '%'.addcslashes($search, '%_\\').'%';
+            $query->where(function ($q) use ($like) {
+                $q->where('action', 'like', $like)
+                    ->orWhere('entity_type', 'like', $like)
+                    ->orWhere('entity_id', 'like', $like)
+                    ->orWhereHas('user', function ($u) use ($like) {
+                        $u->where('name', 'like', $like)
+                            ->orWhere('email', 'like', $like);
                     });
             });
         }
+
+        $sanitize = function (?array $values): ?array {
+            if (! is_array($values)) {
+                return $values;
+            }
+
+            return collect($values)
+                ->except(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])
+                ->all();
+        };
 
         $logs = (clone $query)->orderByDesc('id')->paginate(15)->withQueryString()->through(fn ($log) => [
             'id' => $log->id,
@@ -53,8 +68,8 @@ class AuditLogController extends Controller
             'action' => $log->action,
             'entity_type' => class_basename($log->entity_type),
             'entity_id' => $log->entity_id,
-            'old_values' => $log->old_values,
-            'new_values' => $log->new_values,
+            'old_values' => $sanitize($log->old_values),
+            'new_values' => $sanitize($log->new_values),
             'created_at' => $log->created_at?->toIso8601String(),
         ]);
 

@@ -20,7 +20,7 @@ class AnnouncementController extends Controller
             $query->where('status', $request->status);
         }
         if ($request->filled('search')) {
-            $search = $request->string('search')->trim()->value();
+            $search = addcslashes($request->string('search')->trim()->value(), '%_\\');
             $query->where(fn ($q) => $q->where('title', 'like', "%{$search}%")->orWhere('body', 'like', "%{$search}%"));
         }
 
@@ -63,9 +63,9 @@ class AnnouncementController extends Controller
         return redirect()->route('admin.announcements')->with('success', 'Pengumuman berhasil diperbarui.');
     }
 
-    public function destroy(Announcement $announcement)
+    public function destroy(Request $request, Announcement $announcement, AnnouncementService $service)
     {
-        $announcement->delete();
+        $service->delete($announcement, $request->user());
 
         return back()->with('success', 'Pengumuman berhasil dihapus.');
     }
@@ -84,7 +84,7 @@ class AnnouncementController extends Controller
     {
         $data = $request->validate([
             'title' => ['required', 'string', 'max:160'],
-            'body' => ['required', 'string'],
+            'body' => ['required', 'string', 'max:10000'],
             'target' => ['required', 'in:all,level,classroom'],
             'target_level' => ['required_if:target,level', 'nullable', 'in:A,B'],
             'classroom_id' => ['required_if:target,classroom', 'nullable', 'integer', 'exists:classrooms,id'],

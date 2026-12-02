@@ -21,6 +21,7 @@ use App\Policies\MasterDataPolicy;
 use App\Policies\PaymentPolicy;
 use App\Policies\StudentPolicy;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -29,6 +30,9 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        if ($this->app->isProduction() && str_starts_with((string) config('app.url'), 'https://')) {
+            URL::forceScheme('https');
+        }
         foreach ([Teacher::class, Guardian::class, Classroom::class] as $model) {
             Gate::policy($model, MasterDataPolicy::class);
         }

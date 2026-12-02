@@ -44,7 +44,7 @@ class InvoiceController extends Controller
         $latestPayment = $invoice->payments->sortByDesc('id')->first();
 
         return Inertia::render('Ortu/InvoiceDetail', ['invoice' => array_merge($this->summary($invoice), [
-            'student' => $this->studentSummary($invoice->student),
+            'student' => $this->studentSummary($invoice->student, $invoice->academic_year_id),
             'payments' => $invoice->payments->map(fn ($payment) => [
                 'status' => $payment->status?->value,
                 'amount_transferred' => $payment->amount_transferred,
@@ -75,10 +75,11 @@ class InvoiceController extends Controller
     public function upload(Invoice $invoice, Request $request, PaymentVerificationService $service)
     {
         $this->authorize('uploadProof', $invoice);
+        $todayWib = now('Asia/Jakarta')->toDateString();
         $data = $request->validate([
             'proof' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120',
             'amount_transferred' => 'required|integer|min:0',
-            'transfer_date' => 'required|date|before_or_equal:today',
+            'transfer_date' => ['required', 'date', "before_or_equal:{$todayWib}"],
             'sender_name' => 'nullable|string|max:150',
             'note' => 'nullable|string|max:2000',
         ]);
@@ -106,9 +107,10 @@ class InvoiceController extends Controller
         ];
     }
 
-    private function studentSummary($student): array
+    private function studentSummary($student, ?int $academicYearId = null): array
     {
-        $enrollment = $student?->enrollments->first(fn ($item) => $item->status?->value === 'aktif' || $item->status === 'aktif');
+        $enrollment = ($academicYearId ? $student?->enrollments->firstWhere('academic_year_id', $academicYearId) : null)
+            ?? $student?->enrollments->first(fn ($item) => $item->status?->value === 'aktif' || $item->status === 'aktif');
 
         return [
             'id' => $student->id,

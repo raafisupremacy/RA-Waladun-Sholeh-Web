@@ -61,7 +61,7 @@ export default function CustomSelect({
                 onClick={() => setIsOpen(!isOpen)}
                 aria-haspopup="listbox"
                 aria-expanded={isOpen}
-                className={`h-10 px-4 rounded-full border border-[var(--separator)] bg-[var(--surface)] text-sm font-medium text-[var(--text-1,var(--ink))] flex items-center justify-between gap-2.5 cursor-pointer shadow-xs hover:border-stone-400 hover:bg-[var(--background)] transition-all duration-200 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap ${
+                className={`h-10 px-4 rounded-full border border-[var(--separator)] bg-[var(--surface)] text-sm font-medium text-[var(--text-1,var(--ink))] flex items-center justify-between gap-2.5 cursor-pointer shadow-sm hover:border-stone-400 hover:bg-[var(--background)] transition-all duration-200 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap ${
                     isFullWidth ? 'w-full' : ''
                 } ${buttonClassName}`}
             >
@@ -89,7 +89,9 @@ export default function CustomSelect({
                                 role="option"
                                 aria-selected={isSelected}
                                 aria-disabled={isDisabled}
-                                onClick={() => {
+                                onClick={(event) => {
+                                    // Prevent a wrapping label from clicking the trigger again.
+                                    event.preventDefault();
                                     if (isDisabled) return;
                                     onChange(opt.value);
                                     setIsOpen(false);

@@ -44,6 +44,7 @@ type Props = {
     month: number;
     year: number;
     month_name: string;
+    available_months?: { value: string; label: string }[];
     aspect_filter: string;
     school_days: SchoolDay[];
     journals_by_date: Record<string, JournalEntry>;
@@ -62,13 +63,12 @@ export default function JournalHistory({
     month,
     year,
     month_name,
+    available_months = [],
     aspect_filter = 'all',
     school_days = [],
     journals_by_date = {},
     stats,
 }: Props) {
-    const pageProps = usePage().props as { appName?: string; schoolSettings?: Record<string, string> };
-
     // Default selected day to the last school day that has journal or first day
     const [selectedDate, setSelectedDate] = useState<string>(() => {
         const filled = school_days.filter((d) => journals_by_date[d.date]);
@@ -76,6 +76,11 @@ export default function JournalHistory({
     });
 
     const [currentAspectFilter, setCurrentAspectFilter] = useState<string>(aspect_filter);
+
+    const monthOptions = useMemo(() => {
+        if (available_months.length > 0) return available_months;
+        return [{ value: `${year}-${month}`, label: month_name }];
+    }, [available_months, year, month, month_name]);
 
     const handleStudentChange = (studentId: number) => {
         router.get('/guru/riwayat', {
@@ -87,7 +92,7 @@ export default function JournalHistory({
     };
 
     const handleMonthChange = (val: string) => {
-        const [m, y] = val.split('-').map(Number);
+        const [y, m] = val.split('-').map(Number);
         router.get('/guru/riwayat', {
             student_id: selected_student?.id,
             month: m,
@@ -131,7 +136,7 @@ export default function JournalHistory({
                 </div>
 
                 {/* Filter Bar */}
-                <div className="tile p-4 md:p-6 bg-white rounded-2xl border border-[var(--border)] shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
+                <div className="tile p-4 md:p-6 bg-white rounded-2xl border border-[var(--border)] shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
                     <div className="flex flex-wrap items-center gap-3">
                         {/* Student Dropdown */}
                         <CustomSelect
@@ -145,14 +150,9 @@ export default function JournalHistory({
 
                         {/* Month Selector */}
                         <CustomSelect
-                            value={`${month}-${year}`}
+                            value={`${year}-${month}`}
                             onChange={(val) => handleMonthChange(String(val))}
-                            options={[
-                                { value: '10-2026', label: 'Oktober 2026' },
-                                { value: '9-2026', label: 'September 2026' },
-                                { value: '8-2026', label: 'Agustus 2026' },
-                                { value: '7-2026', label: 'Juli 2026' },
-                            ]}
+                            options={monthOptions}
                         />
 
                         {/* Aspect Filter */}
@@ -166,8 +166,8 @@ export default function JournalHistory({
                         />
                     </div>
 
-                    <div className="text-xs text-[var(--text-2)] font-medium self-end md:self-auto">
-                        Kehadiran: <span className="font-bold text-[var(--text)]">{stats.attendance_percent}%</span> · Capaian Dominan: <span className="font-bold text-[var(--text)]">{stats.dominant_level}</span>
+                    <div className="text-sm text-[var(--text-2)] font-medium self-end md:self-auto">
+                        Keterisian: <span className="font-bold text-[var(--text)]">{stats.attendance_percent}%</span> · Capaian Dominan: <span className="font-bold text-[var(--text)]">{stats.dominant_level}</span>
                     </div>
                 </div>
 
@@ -186,7 +186,7 @@ export default function JournalHistory({
                 {/* Main Content Layout: Matrix (Left) & Day Detail Panel (Right) */}
                 <div className="flex flex-col lg:flex-row gap-6">
                     {/* Matrix View (Desktop & Tablet) */}
-                    <div className="flex-1 min-w-0 tile p-6 md:p-8 bg-white rounded-[28px] border border-[var(--border)] shadow-xs">
+                    <div className="flex-1 min-w-0 tile p-6 md:p-8 bg-white rounded-[28px] border border-[var(--border)] shadow-sm">
                         <div className="flex items-center justify-between pb-4 border-b border-[var(--border)] mb-4">
                             <h2 className="text-lg font-bold text-[var(--text)]">
                                 Matriks Aspek Perkembangan
@@ -267,7 +267,7 @@ export default function JournalHistory({
                     </div>
 
                     {/* Right Panel: Day Detail */}
-                    <div className="w-full lg:w-96 shrink-0 tile p-6 md:p-8 bg-white rounded-[28px] border border-[var(--border)] shadow-xs space-y-5">
+                    <div className="w-full lg:w-96 shrink-0 tile p-6 md:p-8 bg-white rounded-[28px] border border-[var(--border)] shadow-sm space-y-5">
                         <div className="border-b border-[var(--border)] pb-3">
                             <p className="text-xs text-[var(--text-2)] uppercase font-semibold">
                                 Detail Jurnal Harian

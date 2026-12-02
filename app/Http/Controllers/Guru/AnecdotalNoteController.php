@@ -17,9 +17,12 @@ class AnecdotalNoteController extends Controller
     public function index(Request $r)
     {
         $teacher = $r->user()->teacher;
-        $classroom = Classroom::where(fn ($q) => $q->where('homeroom_teacher_id', $teacher?->id)->orWhereHas('teachers', fn ($t) => $t->where('teachers.id', $teacher?->id)))
-            ->whereHas('academicYear', fn ($q) => $q->where('is_active', true))
-            ->first();
+        $classroom = $teacher
+            ? Classroom::with('homeroomTeacher')
+                ->where(fn ($q) => $q->where('homeroom_teacher_id', $teacher->id)->orWhereHas('teachers', fn ($t) => $t->where('teachers.id', $teacher->id)))
+                ->whereHas('academicYear', fn ($q) => $q->where('is_active', true))
+                ->first()
+            : null;
 
         $students = Student::visibleTo($r->user())
             ->where('status', 'aktif')
@@ -40,9 +43,9 @@ class AnecdotalNoteController extends Controller
                 'id' => $note->id,
                 'student_id' => $note->student_id,
                 'noted_at' => $note->noted_at?->toISOString(),
-                'noted_at_formatted' => $note->noted_at ? Carbon::parse($note->noted_at)->locale('id')->translatedFormat('d M Y · H.i').' WIB' : '',
-                'date_only' => $note->noted_at?->toDateString(),
-                'time_only' => $note->noted_at?->format('H:i'),
+                'noted_at_formatted' => $note->noted_at ? Carbon::parse($note->noted_at)->timezone('Asia/Jakarta')->locale('id')->translatedFormat('d M Y · H.i').' WIB' : '',
+                'date_only' => $note->noted_at?->copy()->timezone('Asia/Jakarta')->toDateString(),
+                'time_only' => $note->noted_at?->copy()->timezone('Asia/Jakarta')->format('H:i'),
                 'observed_behavior' => $note->observed_behavior,
                 'interpretation' => $note->interpretation,
                 'follow_up' => $note->follow_up,
@@ -82,7 +85,7 @@ class AnecdotalNoteController extends Controller
                 'name' => $selectedStudent->name,
                 'nis' => $selectedStudent->nis,
                 'age' => $studentAge,
-                'homeroom_teacher' => $teacher?->name ?? 'Wali Kelas',
+                'homeroom_teacher' => $classroom?->homeroomTeacher?->name ?? $teacher?->name ?? 'Wali Kelas',
             ] : null,
             'notes' => [
                 'data' => $notes,
@@ -93,11 +96,11 @@ class AnecdotalNoteController extends Controller
     public function store(Request $r, AnecdotalNoteService $service)
     {
         $data = $r->validate([
-            'student_id' => 'required|exists:students,id',
+            'student_id' => 'required|integer|exists:students,id',
             'noted_at' => 'required|date',
-            'observed_behavior' => 'required|string',
-            'interpretation' => 'required|string',
-            'follow_up' => 'nullable|string',
+            'observed_behavior' => 'required|string|max:5000',
+            'interpretation' => 'required|string|max:5000',
+            'follow_up' => 'nullable|string|max:5000',
             'photo' => 'nullable|image|max:5120',
         ]);
 
@@ -113,9 +116,9 @@ class AnecdotalNoteController extends Controller
     {
         $data = $r->validate([
             'noted_at' => 'required|date',
-            'observed_behavior' => 'required|string',
-            'interpretation' => 'required|string',
-            'follow_up' => 'nullable|string',
+            'observed_behavior' => 'required|string|max:5000',
+            'interpretation' => 'required|string|max:5000',
+            'follow_up' => 'nullable|string|max:5000',
             'photo' => 'nullable|image|max:5120',
         ]);
 
@@ -131,6 +134,9 @@ class AnecdotalNoteController extends Controller
         $this->authorize('view', $note);
         abort_unless($note->photo_path && Storage::disk('private')->exists($note->photo_path), 404);
 
-        return Storage::disk('private')->response($note->photo_path, null, ['X-Content-Type-Options' => 'nosniff']);
+        return Storage::disk('private')->response($note->photo_path, null, [
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 }

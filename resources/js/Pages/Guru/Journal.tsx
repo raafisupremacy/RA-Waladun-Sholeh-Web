@@ -83,7 +83,7 @@ export default function Journal({ classroom, today_stats, filters, journals }: P
 
             <div className="space-y-6">
                 {/* Hero Tile */}
-                <section className="tile p-6 md:p-8 bg-white rounded-[24px] border border-[var(--border)] shadow-xs">
+                <section className="tile p-6 md:p-8 bg-white rounded-[24px] border border-[var(--border)] shadow-sm">
                     <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
                         <div>
                             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--accent)] mb-1">
@@ -112,7 +112,7 @@ export default function Journal({ classroom, today_stats, filters, journals }: P
                             </div>
                             <Link
                                 href={today_stats.next_student_id ? `/guru/jurnal/${today_stats.next_student_id}` : '/guru'}
-                                className="bg-[var(--accent,var(--primary))] text-white text-xs md:text-sm px-4 py-2 rounded-full font-semibold hover:bg-[var(--primary-hover)] transition-colors shadow-xs inline-flex items-center gap-1.5 shrink-0"
+                                className="bg-[var(--accent,var(--primary))] text-white text-xs md:text-sm px-4 py-2 rounded-full font-semibold hover:bg-[var(--primary-hover)] transition-colors shadow-sm inline-flex items-center gap-1.5 shrink-0"
                             >
                                 <span>{today_stats.next_student_id ? 'Isi Jurnal Hari Ini' : 'Buka Beranda'}</span>
                                 <ArrowRight size={14} />
@@ -122,7 +122,7 @@ export default function Journal({ classroom, today_stats, filters, journals }: P
                 </section>
 
                 {/* Filter and Table Section */}
-                <section className="tile p-6 md:p-8 bg-white rounded-[24px] border border-[var(--border)] shadow-xs">
+                <section className="tile p-6 md:p-8 bg-white rounded-[24px] border border-[var(--border)] shadow-sm">
                     {/* Filter Bar */}
                     <form onSubmit={handleFilterSubmit} className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-6 border-b border-[var(--separator)]">
                         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1">
@@ -226,7 +226,7 @@ export default function Journal({ classroom, today_stats, filters, journals }: P
 
                                         <Link
                                             href={`/guru/jurnal/${item.student_id}?date=${item.journal_date}`}
-                                            className="bg-white border border-[var(--border)] text-[var(--accent)] hover:bg-[var(--accent-soft)] hover:border-[var(--accent)] text-xs font-semibold px-4 py-1.5 rounded-full transition-all duration-150 inline-flex items-center gap-1 shadow-2xs"
+                                            className="bg-white border border-[var(--border)] text-[var(--accent)] hover:bg-[var(--accent-soft)] hover:border-[var(--accent)] text-xs font-semibold px-4 py-1.5 rounded-full transition-all duration-150 inline-flex items-center gap-1 shadow-sm"
                                         >
                                             <span>Buka jurnal</span>
                                             <ArrowRight size={12} />
@@ -239,7 +239,7 @@ export default function Journal({ classroom, today_stats, filters, journals }: P
 
                     {/* Pagination */}
                     {journals.links && journals.links.length > 3 && (
-                        <div className="mt-8 pt-6 border-t border-[var(--separator)] flex items-center justify-center gap-1.5">
+                        <div className="mt-8 pt-6 border-t border-[var(--separator)] flex flex-wrap items-center justify-center gap-1.5">
                             {journals.links.map((link, idx) => {
                                 const isPrev = link.label.toLowerCase().includes('prev') || link.label.includes('Sebelumnya') || link.label.includes('&laquo;');
                                 const isNext = link.label.toLowerCase().includes('next') || link.label.includes('Selanjutnya') || link.label.includes('&raquo;');

@@ -1,5 +1,32 @@
 # Audit tes dan klaim penyelesaian
 
+## Eksekusi dan laporan testcase — 30 Oktober 2026
+
+Pemilik memberikan contoh `KELOMPOK 488 (D) - Test Case.xlsx`. Laporan lokal `outputs/blackbox-testing/RA Waladun Sholeh_Blackbox_Test Cases FINAL.xlsx` mengikuti struktur per modul, Scenario ID/Case ID, jenis Positive/Negative, prasyarat, langkah bernomor per baris, Expected/Actual Result dan Status. Ditambahkan pemetaan requirement dan referensi bukti per kasus.
+
+| Verifikasi aktual | Hasil |
+|---|---|
+| PHP SQLite `:memory:` | 219 passed, 3.012 assertion, 0 skipped |
+| PHP MariaDB XAMPP `skms_test` | 219 passed, 3.012 assertion, 0 skipped |
+| `npm run e2e` | 75 passed, 0 failed, 0 skipped; 25 per viewport 390/834/1440 |
+| `npm run test:js` | 6 passed |
+| Pint, lint, build | Lulus |
+| Workbook | 300 kasus konfigurasi; 163 Positive / 137 Negative; 300 Pass |
+
+219 kasus PHP berasal dari 201 metode, termasuk data provider. Suite dua database adalah pengulangan kasus yang sama, sehingga tidak dijumlahkan menjadi 438 testcase dalam workbook. 75 konfigurasi Playwright terdiri dari 63 kasus browser dan 12 tes validator runner. Hasil mentah: `outputs/blackbox-testing/evidence-2026-10-30/` (JUnit, log, JSON), termasuk kegagalan awal sebelum perbaikan.
+
+**Temuan baru:** dropdown CustomSelect di dalam label terbuka lagi sesudah opsi diklik, sehingga menutupi aksi berikutnya pada mobile. Tes regresi eksplisit membuktikan `aria-expanded` masih true sebelum perbaikan. Pencegahan aktivasi default label memperbaikinya, dan regresi beserta alur generate lulus pada ketiga viewport. Selector nonaktif siswa juga disesuaikan dengan tombol langsung mobile/menu desktop sambil mempertahankan assertion nonaktivasi. Tidak ada assertion dilemahkan atau kegagalan yang dilewati.
+
+**Perubahan runner:** project viewport dipisah dengan reset `database/e2e.sqlite` antarproject dan satu worker per project. Validator memeriksa resolved path tepat di proyek, termasuk menolak traversal/path luar. Server PHP dijalankan langsung menggunakan router Laravel agar penghentian proses menutup listener Windows. Sebelumnya ditemukan sembilan listener PHP E2E lama di port 8100; listener tersebut dihentikan. Setelah run terakhir tidak ada listener port 8100 tersisa.
+
+**Batas bukti tetap terbuka:** bukan semua variasi dialog/interaksi sudah melalui browser; sejumlah aturan edit/lock jurnal, penugasan kelas, target/mutasi pengumuman dan master data dibuktikan melalui HTTP/layanan. Konkurensi worker MySQL nyata, seluruh pixel comparison, seluruh audit keyboard/focus/tap target, email SMTP nyata, Firefox/Safari dan perangkat fisik belum diuji. Tidak ada klaim aplikasi bebas semua bug. Pemetaan rinci ada pada sheet Cakupan.
+
+Rumus workbook dihitung ulang, direkonsiliasi dengan 300 record, diuji dengan mengganti satu status menjadi Fail (rekap menjadi 299 Pass/1 Fail) lalu dikembalikan, dan dipindai tanpa galat formula. Semua tab dirender untuk pemeriksaan tampilan. Database demo `skms`, `.env`, dependensi dan riwayat Git tidak diubah.
+
+---
+
+## Arsip audit 14 Oktober 2026
+
 Tanggal: 14 Oktober 2026 (Asia/Jakarta). Tahap A dijalankan sebelum menambahkan tes audit. Kode aplikasi, skema, dependensi, dan .env tidak diperbaiki.
 
 ## Baseline nyata (Tahap A)

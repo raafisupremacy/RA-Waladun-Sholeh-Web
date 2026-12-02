@@ -1,5 +1,25 @@
 # TASKS — Sumber kebenaran status SKMS
 
+## Verifikasi terbaru — 30 Oktober 2026
+
+- [x] Jalankan ulang 219 kasus PHP / 3.012 assertion pada SQLite in-memory dan MariaDB `skms_test`; keduanya lulus tanpa skipped.
+- [x] Hilangkan pembatasan desktop pada alur bisnis dengan isolasi database E2E per project. `npm run e2e`: 75 lulus, nol gagal/skipped; 25 per viewport 390/834/1440.
+- [x] Regresi dropdown dalam label: rekam tes gagal, perbaiki komponen bersama, uji ulang pada tiga viewport.
+- [x] Validasi path E2E tepat di proyek; path traversal dan file lain ditolak. Tutup server langsung setelah tiap putaran.
+- [x] Uji clipboard rekening dan akun sementara, event beforeprint serta dialog sekali tampil.
+- [x] Tes JS 6 lulus; lint, build, Pint dan Git diff whitespace check lulus.
+- [x] Susun Excel sesuai contoh pemilik: 300 testcase (219 PHP + 75 konfigurasi Playwright + 6 JS), 163 Positive / 137 Negative, hasil aktual dan referensi bukti terisi. Rumus direkonsiliasi dan diuji dengan perubahan status sementara lalu dikembalikan.
+- [x] Petakan 20 user story PRD dan kebutuhan lintas modul ke Case ID; tulis metode/batas bukti. Render dan periksa semua tab output.
+- [ ] Uji worker MySQL paralel/deadlock/shared-cache lock; suite MariaDB biasa belum membuktikan konkurensi nyata.
+- [ ] Perbandingan pixel semua mockup dan audit manual keyboard/focus/tap target semua layar.
+- [ ] Pengiriman SMTP nyata, browser Firefox/Safari dan perangkat fisik.
+
+Artefak lokal: `outputs/blackbox-testing/RA Waladun Sholeh_Blackbox_Test Cases FINAL.xlsx`; JUnit/JSON/log di `outputs/blackbox-testing/evidence-2026-10-30/`. Semua modul mempunyai bukti, tetapi sebagian perilaku UI baru dibuktikan melalui feature HTTP/layanan. Tidak ada klaim bahwa semua kemungkinan input atau seluruh bug sudah tereliminasi.
+
+## Arsip checklist sampai 15 Oktober 2026
+
+Bagian berikut dipertahankan sebagai konteks historis. Status verifikasi terbaru menggunakan bagian 30 Oktober di atas dan sheet Cakupan workbook.
+
 Diperbarui 15 Oktober 2026 (Asia/Jakarta). Keputusan D1–D7 ada di `docs/DECISIONS.md`. Bukti audit ada di `docs/TEST-AUDIT.md`; konteks handoff ada di `docs/HANDOFF.md`. Centang hanya bukti yang benar-benar lulus atau artefak yang dapat diverifikasi.
 
 ## Hasil tes terakhir

@@ -190,7 +190,7 @@ export default function Index({
                                         <StatusCapsule status={item.status} />
                                         {item.is_pinned && (
                                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-stone-100 text-stone-600">
-                                                <Pin size={11} strokeWidth={2} className="rotate-45" /> Disematkan
+                                                <Pin size={11} strokeWidth={2} /> Disematkan
                                             </span>
                                         )}
                                     </div>
@@ -229,7 +229,7 @@ export default function Index({
                         <p>
                             Menampilkan {announcements.from ?? 0}–{announcements.to ?? 0} dari {announcements.total} pengumuman
                         </p>
-                        <nav className="inline-flex items-center gap-1.5" aria-label="Navigasi halaman">
+                        <nav className="inline-flex flex-wrap items-center justify-center gap-1.5" aria-label="Navigasi halaman">
                             {announcements.links.map((link, idx) => {
                                 const isPrev = link.label.toLowerCase().includes('previous') || link.label.includes('Sebelumnya') || link.label.includes('&laquo;');
                                 const isNext = link.label.toLowerCase().includes('next') || link.label.includes('Selanjutnya') || link.label.includes('&raquo;');

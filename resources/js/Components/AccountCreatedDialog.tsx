@@ -62,7 +62,7 @@ export default function AccountCreatedDialog() {
     }
 
     return createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/40 backdrop-blur-xs overflow-hidden" role="dialog" aria-modal="true" aria-labelledby="account-modal-title">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/40 backdrop-blur-sm overflow-hidden" role="dialog" aria-modal="true" aria-labelledby="account-modal-title">
             <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-[0_8px_30px_rgba(0,0,0,0.12)] space-y-6 text-left border border-stone-100 animate-in fade-in zoom-in-95 duration-150 max-h-[calc(100dvh-32px)] flex flex-col overflow-y-auto overscroll-contain my-auto">
                 <div>
                     <h2 id="account-modal-title" className="text-2xl font-bold text-stone-900 tracking-tight">Akun berhasil dibuat</h2>

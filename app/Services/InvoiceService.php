@@ -13,6 +13,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 class InvoiceService
@@ -133,8 +134,12 @@ class InvoiceService
     {
         return DB::transaction(function () use ($invoice, $amount, $discount, $actor) {
             $invoice = Invoice::lockForUpdate()->findOrFail($invoice->id);
-            abort_if($invoice->status === InvoiceStatus::Paid, 422, 'Tagihan lunas tidak dapat diubah.');
-            abort_if($amount < 0 || $discount < 0 || $discount > $amount, 422, 'Nominal tidak valid.');
+            if ($invoice->status === InvoiceStatus::Paid) {
+                throw ValidationException::withMessages(['net_amount' => 'Tagihan lunas tidak dapat diubah.']);
+            }
+            if ($amount < 0 || $discount < 0 || $discount > $amount) {
+                throw ValidationException::withMessages(['net_amount' => 'Nominal tidak valid.']);
+            }
             $old = $invoice->only('amount', 'discount_amount');
             $invoice->update(['amount' => $amount, 'discount_amount' => $discount]);
             if ($actor) {

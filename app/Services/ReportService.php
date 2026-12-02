@@ -65,7 +65,7 @@ class ReportService
 
     public function journalCompletion(int $month, int $year, ?int $academicYearId = null): array
     {
-        $start = Carbon::create($year, $month, 1)->startOfMonth();
+        $start = Carbon::create($year, $month, 1, 0, 0, 0, 'Asia/Jakarta')->startOfMonth();
         $end = $start->copy()->endOfMonth();
         $dates = app(SchoolCalendarService::class)->schoolDays($start, $end)->map->toDateString();
         $schoolDays = $dates->count();
@@ -103,7 +103,7 @@ class ReportService
             $students = (int) $roster->student_count;
             $totalJournals = (int) ($filled->get($classroomId)->total_journals ?? 0);
             $possible = $schoolDays * $students;
-            $percentage = $possible > 0 ? min(100, round(($totalJournals / $possible) * 100, 1)) : 0;
+            $percentage = $possible > 0 ? min(100.0, round(($totalJournals / $possible) * 100, 1)) : 0.0;
 
             return [
                 'classroom_id' => (int) $classroomId,
@@ -128,14 +128,23 @@ class ReportService
     public function overdueStudents(int $days = 30, ?int $academicYearId = null, array $filters = []): array
     {
         $rows = $this->overdueQuery($days, $academicYearId, $filters)
+            ->without(['student', 'student.enrollments.classroom'])
             ->select('student_id', DB::raw('SUM(amount - discount_amount) as outstanding_amount'), DB::raw('COUNT(*) as invoice_count'), DB::raw('MIN(due_date) as oldest_due_date'))
             ->groupBy('student_id')
             ->orderByDesc('outstanding_amount')
             ->get();
 
-        $students = Student::query()->with(['enrollments' => fn ($q) => $q->when($academicYearId, fn ($q) => $q->where('academic_year_id', $academicYearId))->with('classroom')])->whereIn('id', $rows->pluck('student_id'))->get()->keyBy('id');
+        $students = Student::query()
+            ->with(['enrollments' => fn ($q) => $q
+                ->when($academicYearId, fn ($q) => $q->where('academic_year_id', $academicYearId))
+                ->orderByDesc('academic_year_id')
+                ->with('classroom')])
+            ->whereIn('id', $rows->pluck('student_id'))
+            ->get()
+            ->keyBy('id');
 
         $unpaidInvoices = $this->overdueQuery($days, $academicYearId, $filters)
+            ->without(['student', 'student.enrollments.classroom'])
             ->whereIn('student_id', $rows->pluck('student_id'))
             ->orderBy('period_year')
             ->orderBy('period_month')
@@ -165,7 +174,7 @@ class ReportService
     {
         return Invoice::query()->with(['student', 'student.enrollments.classroom'])->when($filters['start_date'] ?? null, fn ($query, $date) => $query->whereDate('due_date', '>=', $date))->when($filters['end_date'] ?? null, fn ($query, $date) => $query->whereDate('due_date', '<=', $date))->when($filters['academic_year_id'] ?? null, fn ($query, $id) => $query->where('academic_year_id', $id))->when($filters['classroom_id'] ?? null, function ($query, $id) use ($filters) {
             $query->whereHas('student.enrollments', fn ($enrollment) => $enrollment->where('classroom_id', $id)->when($filters['academic_year_id'] ?? null, fn ($year) => $year->where('academic_year_id', $filters['academic_year_id'])));
-        })->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))->latest('due_date');
+        })->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))->latest('due_date')->orderByDesc('id');
     }
 
     public function financeTotals(array $filters): array
@@ -187,7 +196,7 @@ class ReportService
         if (! empty($filters['start_date'])) {
             $query->whereDate('entry_date', '>=', Carbon::parse($filters['start_date'], 'Asia/Jakarta')->toDateString());
         }
-        $period = DB::connection()->getDriverName() === 'mysql' ? "DATE_FORMAT(entry_date, '%Y-%m')" : "strftime('%Y-%m', entry_date)";
+        $period = in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true) ? "DATE_FORMAT(entry_date, '%Y-%m')" : "strftime('%Y-%m', entry_date)";
         $rows = $query->selectRaw("{$period} as period, SUM(amount_in) as total")
             ->groupByRaw($period)->pluck('total', 'period');
 
@@ -231,12 +240,13 @@ class ReportService
                     : '—',
                 'amount' => (int) ($payment->invoice?->net_amount ?? $payment->amount_transferred ?? 0),
                 'status' => $payment->status instanceof \BackedEnum ? $payment->status->value : $payment->status,
-                'uploaded_at' => $payment->created_at ? Carbon::parse($payment->created_at)->locale('id')->isoFormat('HH:mm [WIB]') : '—',
+                'uploaded_at' => $payment->created_at ? Carbon::parse($payment->created_at)->timezone('Asia/Jakarta')->locale('id')->isoFormat('HH:mm [WIB]') : '—',
                 'invoice_id' => $payment->invoice_id,
             ])
             ->all();
 
-        $classBreakdown = Classroom::withCount(['enrollments' => fn ($q) => $q->where('status', 'aktif')->whereHas('student', fn ($s) => $s->where('status', 'aktif'))])
+        $classBreakdown = Classroom::whereHas('academicYear', fn ($q) => $q->where('is_active', true))
+            ->withCount(['enrollments' => fn ($q) => $q->where('status', 'aktif')->whereHas('student', fn ($s) => $s->where('status', 'aktif'))])
             ->orderBy('name')
             ->get()
             ->map(fn ($c) => "{$c->display_name} {$c->enrollments_count}")
@@ -347,7 +357,7 @@ class ReportService
             'teacher_nip' => $teacher?->nip ?? 'NIP. —',
             'principal' => $principalUser?->name ?? 'Kepala Sekolah',
             'principal_nip' => $principalTeacher?->nip ?? 'NIP. —',
-            'city_date' => 'Jakarta, '.now()->locale('id')->isoFormat('D MMMM Y'),
+            'city_date' => 'Jakarta, '.now('Asia/Jakarta')->locale('id')->isoFormat('D MMMM Y'),
             'assessments' => $assessments,
             'narratives' => $notes->groupBy(fn ($note) => $note->aspect instanceof \BackedEnum ? $note->aspect->value : $note->aspect)->map(fn ($items) => $items->pluck('note')->take(2)->values()->all())->all(),
             'anecdotes' => $anecdotes,
@@ -363,7 +373,8 @@ class ReportService
             ->leftJoin('enrollments', fn ($join) => $join->on('enrollments.classroom_id', '=', 'classrooms.id')->where('enrollments.status', 'aktif'))
             ->leftJoin('students', fn ($join) => $join->on('students.id', '=', 'enrollments.student_id')->where('students.status', 'aktif'))
             ->leftJoin('invoices', function ($join) use ($academicYearId) {
-                $join->on('invoices.student_id', '=', 'students.id');
+                $join->on('invoices.student_id', '=', 'students.id')
+                    ->on('invoices.academic_year_id', '=', 'classrooms.academic_year_id');
                 if ($academicYearId) {
                     $join->where('invoices.academic_year_id', $academicYearId);
                 }
@@ -371,15 +382,15 @@ class ReportService
             ->when($academicYearId, fn ($query) => $query->where('classrooms.academic_year_id', $academicYearId))
             ->select([
                 'classrooms.id', 'classrooms.name', 'teachers.name as teacher_name',
-                DB::raw('COUNT(DISTINCT enrollments.student_id) as student_count'),
+                DB::raw('COUNT(DISTINCT students.id) as student_count'),
                 DB::raw("SUM(CASE WHEN invoices.status = 'lunas' THEN 1 ELSE 0 END) as paid_count"),
                 DB::raw("SUM(CASE WHEN invoices.id IS NOT NULL AND invoices.status <> 'lunas' THEN 1 ELSE 0 END) as unpaid_count"),
                 DB::raw('COUNT(invoices.id) as invoice_count'),
                 DB::raw("SUM(CASE WHEN invoices.status = 'menunggu_verifikasi' THEN 1 ELSE 0 END) as pending_count"),
-                DB::raw("SUM(CASE WHEN invoices.status IN ('belum_bayar', 'ditolak') AND invoices.due_date < '{$cutoff}' THEN 1 ELSE 0 END) as overdue_count"),
                 DB::raw("COALESCE(SUM(CASE WHEN invoices.status = 'lunas' THEN invoices.amount - invoices.discount_amount ELSE 0 END), 0) as received_amount"),
                 DB::raw("COALESCE(SUM(CASE WHEN invoices.id IS NOT NULL AND invoices.status <> 'lunas' THEN invoices.amount - invoices.discount_amount ELSE 0 END), 0) as outstanding_amount"),
             ])
+            ->selectRaw("SUM(CASE WHEN invoices.status IN ('belum_bayar', 'ditolak') AND invoices.due_date < ? THEN 1 ELSE 0 END) as overdue_count", [$cutoff])
             ->groupBy('classrooms.id', 'classrooms.name', 'teachers.name')
             ->orderBy('classrooms.name')
             ->get()

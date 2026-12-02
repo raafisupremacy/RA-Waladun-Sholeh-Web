@@ -1,5 +1,21 @@
 # Handoff SKMS
 
+## Status terbaru — 30 Oktober 2026
+
+- Workbook mengikuti contoh pemilik: `outputs/blackbox-testing/RA Waladun Sholeh_Blackbox_Test Cases FINAL.xlsx`. Delapan tab modul, Summary, Cakupan, dan Bukti Eksekusi. **300 testcase konfigurasi: 163 Positive, 137 Negative, seluruhnya Pass pada run terakhir.** Output dan bukti mesin berada di folder yang di-ignore; tidak di-commit.
+- PHP: **219 kasus / 201 metode / 3.012 assertion** pada SQLite in-memory, dan suite yang sama **219 / 3.012** pada MariaDB XAMPP `skms_test`. Pengulangan dua database dihitung sekali di workbook.
+- `npm run e2e`: **75 lulus, 0 gagal, 0 skipped**; masing-masing 25 pada 390/834/1440. Ini terdiri dari 63 kasus browser dan 12 validator konfigurasi runner. Seluruh alur bisnis sekarang berjalan pada ketiga viewport dengan reset SQLite E2E antarproject.
+- `npm run test:js`: **6 lulus**. Lint, build dan Pint lulus. JUnit/log/JSON hasil ada di `outputs/blackbox-testing/evidence-2026-10-30/`.
+- Bug dropdown di dalam label ditemukan oleh alur mobile: memilih opsi menutup lalu membuka ulang menu akibat aktivasi label. `CustomSelect` sekarang mencegah aksi default label pada klik opsi; tes regresi gagal sebelum perbaikan dan lulus sesudahnya pada tiga viewport.
+- Tes browser juga memeriksa clipboard rekening/email/sandi sementara, event `beforeprint`, dan akun sementara tidak tampil lagi setelah reload. Tidak memakai printer fisik.
+- Runner menolak path selain file proyek `database/e2e.sqlite`, menjalankan project serial, menyimpan JSON/HTML per project, dan menutup server PHP langsung tanpa meninggalkan child server Windows. Database demo `skms` dan `.env` tidak diubah. Tidak ada Git mutation/commit pada batch ini.
+
+**Batas bukti:** semua modul PRD memiliki tes, tetapi tidak semua variasi UI diuji melalui browser. Edit/lock jurnal, perpindahan/penugasan kelas dan beberapa mutasi master/pengumuman dibuktikan lewat HTTP/layanan. Worker MySQL paralel/deadlock/cache lock bersama, seluruh perbandingan pixel mockup, seluruh keyboard/focus/tap target, SMTP nyata, Firefox/Safari dan perangkat fisik masih belum dibuktikan. Sheet Cakupan menjelaskan batas per requirement; jangan mengartikan 300 Pass sebagai jaminan bebas semua bug.
+
+Bagian di bawah adalah catatan historis sampai 15 Oktober 2026; angka dan item terbukanya bukan status run 30 Oktober di atas.
+
+---
+
 Diperbarui 15 Oktober 2026 (Asia/Jakarta). Catatan ini berdasarkan kode dan verifikasi aktual. Semua perubahan tetap lokal dan belum di-commit. Keputusan pemilik D1–D7 ada di `docs/DECISIONS.md`.
 
 ## Status audit terkini

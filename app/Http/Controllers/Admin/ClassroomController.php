@@ -55,10 +55,13 @@ class ClassroomController extends Controller
             throw ValidationException::withMessages(['teacher_id' => 'Pilih guru yang berstatus aktif.']);
         }
 
-        $classroom = DB::transaction(function () use ($data, $activeYear, $teacherId, $r) {
+        $level = $data['level'] ?? (preg_match('/\bB\b|^B[- ]/i', trim((string) $data['name'])) ? 'B' : (preg_match('/\bA\b|^A[- ]/i', trim((string) $data['name'])) ? 'A' : null));
+
+        $classroom = DB::transaction(function () use ($data, $activeYear, $teacherId, $level, $r) {
             $classroom = Classroom::create([
                 'academic_year_id' => $activeYear->id,
                 'name' => $data['name'],
+                'level' => $level,
                 'age_range' => $data['age_range'],
                 'homeroom_teacher_id' => $teacherId,
             ]);

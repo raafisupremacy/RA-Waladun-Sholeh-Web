@@ -25,6 +25,7 @@ class AnnouncementService
                 'expires_at' => ! empty($data['expires_at']) ? Carbon::parse($data['expires_at']) : null,
             ];
 
+            $old = $announcement ? $announcement->only(['classroom_id', 'target_level', 'title', 'body', 'is_pinned', 'status', 'expires_at']) : null;
             $announcement ??= new Announcement;
             $announcement->fill($values);
             $announcement->save();
@@ -32,12 +33,30 @@ class AnnouncementService
             AuditLog::create([
                 'user_id' => $actor->id,
                 'action' => $announcement->wasRecentlyCreated ? 'announcement_created' : 'announcement_updated',
-                'entity_type' => Announcement::class,
+                'entity_type' => 'Announcement',
                 'entity_id' => $announcement->id,
+                'old_values' => $old,
                 'new_values' => $values,
             ]);
 
             return $announcement;
+        });
+    }
+
+    public function delete(Announcement $announcement, User $actor): void
+    {
+        DB::transaction(function () use ($announcement, $actor) {
+            $old = $announcement->only(['classroom_id', 'target_level', 'title', 'status', 'is_pinned']);
+            $id = $announcement->id;
+            $announcement->delete();
+
+            AuditLog::create([
+                'user_id' => $actor->id,
+                'action' => 'announcement_deleted',
+                'entity_type' => 'Announcement',
+                'entity_id' => $id,
+                'old_values' => $old,
+            ]);
         });
     }
 }

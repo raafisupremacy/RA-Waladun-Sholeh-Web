@@ -57,8 +57,13 @@ export default function AnecdotalNotes({
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
     const [editingNote, setEditingNote] = useState<NoteItem | null>(null);
 
+    const localToday = () => {
+        const now = new Date();
+        return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    };
+
     // Form states
-    const [formDate, setFormDate] = useState(() => new Date().toISOString().split('T')[0]);
+    const [formDate, setFormDate] = useState(() => localToday());
     const [formTime, setFormTime] = useState(() => {
         const now = new Date();
         return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
@@ -102,25 +107,27 @@ export default function AnecdotalNotes({
 
     const handleOpenAddDrawer = () => {
         setEditingNote(null);
-        setFormDate(new Date().toISOString().split('T')[0]);
+        setFormDate(localToday());
         const now = new Date();
         setFormTime(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`);
         setObservedBehavior('');
         setInterpretation('');
         setFollowUp('');
         setSelectedPhoto(null);
+        if (fileInputRef.current) fileInputRef.current.value = '';
         setFormErrors({});
         setIsDrawerOpen(true);
     };
 
     const handleOpenEditDrawer = (note: NoteItem) => {
         setEditingNote(note);
-        setFormDate(note.date_only || new Date().toISOString().split('T')[0]);
+        setFormDate(note.date_only || localToday());
         setFormTime(note.time_only || '08:00');
         setObservedBehavior(note.observed_behavior);
         setInterpretation(note.interpretation);
         setFollowUp(note.follow_up || '');
         setSelectedPhoto(null);
+        if (fileInputRef.current) fileInputRef.current.value = '';
         setFormErrors({});
         setIsDrawerOpen(true);
     };
@@ -179,11 +186,11 @@ export default function AnecdotalNotes({
         <>
             <Head title="Catatan Anekdot" />
 
-            <div className="page-content space-y-6">
+            <div className="space-y-6">
                 <div className="flex flex-col lg:flex-row gap-6">
                     {/* Left Sidebar: Student List */}
                     <div className="w-full lg:w-80 shrink-0 space-y-4">
-                        <div className="tile p-5 bg-white rounded-[24px] border border-[var(--border)] shadow-xs">
+                        <div className="tile p-5 bg-white rounded-[24px] border border-[var(--border)] shadow-sm">
                             <div className="flex items-center justify-between mb-3">
                                 <h2 className="font-bold text-base text-[var(--text)]">Daftar Siswa</h2>
                                 <span className="text-xs text-[var(--text-2)] font-medium">
@@ -195,6 +202,7 @@ export default function AnecdotalNotes({
                             <div className="relative mb-3">
                                 <input
                                     type="text"
+                                    aria-label="Cari siswa"
                                     value={search}
                                     onChange={(e) => setSearch(e.target.value)}
                                     placeholder="Cari siswa..."
@@ -310,7 +318,7 @@ export default function AnecdotalNotes({
 
                                 {/* Notes Timeline */}
                                 {notes.data.length === 0 ? (
-                                    <div className="tile p-12 bg-white rounded-[28px] border border-[var(--border)] text-center space-y-4 shadow-xs">
+                                    <div className="tile p-12 bg-white rounded-[28px] border border-[var(--border)] text-center space-y-4 shadow-sm">
                                         <div className="w-14 h-14 rounded-full bg-[var(--background)] text-stone-400 mx-auto flex items-center justify-center">
                                             <NotebookPen size={24} strokeWidth={1.5} />
                                         </div>
@@ -335,7 +343,7 @@ export default function AnecdotalNotes({
                                         {notes.data.map((note) => (
                                             <article
                                                 key={note.id}
-                                                className="tile p-6 md:p-8 bg-white rounded-[24px] border border-[var(--border)] shadow-xs space-y-4"
+                                                className="tile p-6 md:p-8 bg-white rounded-[24px] border border-[var(--border)] shadow-sm space-y-4"
                                             >
                                                 <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
                                                     <span className="text-xs md:text-sm font-medium text-[var(--text-2)]">
@@ -414,7 +422,7 @@ export default function AnecdotalNotes({
             {/* Modal Catatan Anekdot */}
             {isDrawerOpen && typeof document !== 'undefined' && createPortal(
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/40 backdrop-blur-xs overflow-hidden"
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/40 backdrop-blur-sm overflow-hidden"
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="anecdote-modal-title"

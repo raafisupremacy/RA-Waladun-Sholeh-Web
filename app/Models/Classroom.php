@@ -24,7 +24,7 @@ class Classroom extends Model
 
     public function getAgeRangeAttribute($value): string
     {
-        return $this->level?->value === 'B' ? '5–6 tahun' : ($this->level?->value === 'A' ? '4–5 tahun' : $value);
+        return $this->level?->value === 'B' ? '5–6 tahun' : ($this->level?->value === 'A' ? '4–5 tahun' : (string) ($value ?? ''));
     }
 
     public function academicYear(): BelongsTo

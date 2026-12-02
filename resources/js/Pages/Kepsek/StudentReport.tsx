@@ -1,5 +1,5 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import PrincipalLayout from '@/Layouts/PrincipalLayout';
+import { getPrincipalLayout } from '@/Layouts/PrincipalLayout';
 import CustomSelect from '@/Components/CustomSelect';
 import SegmentedControl from '@/Components/SegmentedControl';
 
@@ -130,7 +130,7 @@ export default function StudentReport({
             : '#';
 
     return (
-        <PrincipalLayout appName={p.appName} schoolName={p.schoolSettings?.school_name}>
+        <>
             <Head title="Laporan evaluasi siswa" />
 
             {/* Top Bar */}
@@ -220,7 +220,13 @@ export default function StudentReport({
                             <p>NIS: {report.student.nis}</p>
                             <p>Wali Kelas: {report.teacher ?? '—'}</p>
                             <div className="mt-2">
-                                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-[#E4F6EA] text-[#1D7A3C]">
+                                <span
+                                    className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${
+                                        report.is_complete
+                                            ? 'bg-[#E4F6EA] text-[#1D7A3C]'
+                                            : 'bg-[#FFF4DF] text-[#9A5B00]'
+                                    }`}
+                                >
                                     Status Evaluasi: {report.is_complete ? 'Lengkap' : 'Belum Lengkap'}
                                 </span>
                             </div>
@@ -261,7 +267,7 @@ export default function StudentReport({
                                 </div>
                                 <div className="flex items-baseline">
                                     <span className="w-24 text-[var(--text-2)] flex-shrink-0">Kelompok</span>
-                                    <span className="text-[var(--text-1)]">: {report.classroom} ({report.classroom_age ?? 'Usia 4–5 Tahun'})</span>
+                                    <span className="text-[var(--text-1)]">: {report.classroom}{report.classroom_age ? ` (${report.classroom_age})` : ''}</span>
                                 </div>
                                 <div className="flex items-baseline">
                                     <span className="w-20 text-[var(--text-2)] flex-shrink-0">Periode</span>
@@ -336,22 +342,22 @@ export default function StudentReport({
                                     <p className="text-xs sm:text-sm font-semibold text-[var(--text-1)] underline">
                                         {report.teacher ?? 'Wali Kelas'}
                                     </p>
-                                    <p className="text-[11px] text-[var(--text-2)] mt-0.5">
+                                    <p className="text-xs text-[var(--text-2)] mt-0.5">
                                         {report.teacher_nip ?? 'NIP. —'}
                                     </p>
                                 </div>
 
                                 <div className="flex flex-col items-center">
                                     <p className="text-xs text-[var(--text-2)]">
-                                        {report.city_date ?? 'Jakarta'}
+                                        {report.city_date ?? '—'}
                                     </p>
                                     <p className="text-xs text-[var(--text-2)]">Kepala Sekolah,</p>
                                     <div className="h-14 w-full" />
                                     <p className="text-xs sm:text-sm font-semibold text-[var(--text-1)] underline">
-                                        {report.principal ?? 'Ibu Dra. Hartini'}
+                                        {report.principal ?? 'Kepala Sekolah'}
                                     </p>
-                                    <p className="text-[11px] text-[var(--text-2)] mt-0.5">
-                                        {report.principal_nip ?? 'NIP. 197406121998032001'}
+                                    <p className="text-xs text-[var(--text-2)] mt-0.5">
+                                        {report.principal_nip ?? 'NIP. —'}
                                     </p>
                                 </div>
                             </footer>
@@ -363,7 +369,9 @@ export default function StudentReport({
                     )}
                 </section>
             </div>
-        </PrincipalLayout>
+        </>
     );
 }
+
+StudentReport.layout = getPrincipalLayout;
 

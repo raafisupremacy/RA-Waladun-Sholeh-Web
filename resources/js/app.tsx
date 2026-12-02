@@ -11,7 +11,7 @@ Object.assign(window, { React });
 const appName = import.meta.env.VITE_APP_NAME || '';
 
 createInertiaApp({
-    title: (title) => `${title} - ${appName}`,
+    title: (title) => (appName ? `${title} - ${appName}` : title),
     resolve: (name) =>
         resolvePageComponent(
             `./Pages/${name}.tsx`,

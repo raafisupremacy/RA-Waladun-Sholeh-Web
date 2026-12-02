@@ -13,7 +13,7 @@ class Payment extends Model
 
     protected $fillable = ['invoice_id', 'submitted_by', 'proof_path', 'amount_transferred', 'transfer_date', 'sender_name', 'note', 'status', 'reviewed_by', 'reviewed_at', 'rejection_reason'];
 
-    protected $casts = ['status' => PaymentStatus::class, 'transfer_date' => 'date', 'reviewed_at' => 'datetime'];
+    protected $casts = ['amount_transferred' => 'integer', 'status' => PaymentStatus::class, 'transfer_date' => 'date', 'reviewed_at' => 'datetime'];
 
     public function invoice(): BelongsTo
     {

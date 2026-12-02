@@ -12,7 +12,7 @@ class CashLedgerEntry extends Model
 
     protected $fillable = ['invoice_id', 'payment_id', 'entry_date', 'description', 'amount_in', 'receipt_number'];
 
-    protected $casts = ['entry_date' => 'date'];
+    protected $casts = ['amount_in' => 'integer', 'entry_date' => 'date'];
 
     public function invoice(): BelongsTo
     {

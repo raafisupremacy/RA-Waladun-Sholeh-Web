@@ -1,15 +1,13 @@
-import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { getAdminLayout } from '@/Layouts/AdminLayout';
 import Tile from '@/Components/Tile';
-import BigNumber from '@/Components/BigNumber';
 import StatusCapsule from '@/Components/StatusCapsule';
 import ResponsiveTable from '@/Components/ResponsiveTable';
 import ConfirmDialog from '@/Components/ConfirmDialog';
 import Pagination, { PageData } from '@/Components/Pagination';
-import LoadingState from '@/Components/LoadingState';
 import CustomSelect from '@/Components/CustomSelect';
 
 type Invoice = { id:number; invoice_number:string; student:string; nis:string; classroom:string|null; month:number; year:number; amount:number; discount_amount:number; net_amount:number; due_date:string; status:string; overdue_days:number };
@@ -32,14 +30,20 @@ export default function Invoices({ invoices, academicYears, classrooms, filters,
     const [editError, setEditError] = useState('');
 
     useEffect(() => {
-        if (editingInvoice) {
-            const orig = document.body.style.overflow;
-            document.body.style.overflow = 'hidden';
-            return () => {
-                document.body.style.overflow = orig;
-            };
-        }
-    }, [editingInvoice]);
+        if (!editingInvoice) return;
+        const orig = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape' && !editSubmitting) {
+                setEditingInvoice(null);
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.body.style.overflow = orig;
+            window.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [editingInvoice, editSubmitting]);
 
     const handleSaveNominal = (e: React.FormEvent) => {
         e.preventDefault();
@@ -90,6 +94,22 @@ export default function Invoices({ invoices, academicYears, classrooms, filters,
         due_date: String(filters.due_date ?? `${initialYear}-${initialMonth.padStart(2, '0')}-10`),
     });
 
+    const [filterState, setFilterState] = useState({
+        search: String(filters.search ?? ''),
+        month: String(filters.month ?? ''),
+        classroom_id: String(filters.classroom_id ?? ''),
+        status: String(filters.status ?? ''),
+    });
+
+    useEffect(() => {
+        setFilterState({
+            search: String(filters.search ?? ''),
+            month: String(filters.month ?? ''),
+            classroom_id: String(filters.classroom_id ?? ''),
+            status: String(filters.status ?? ''),
+        });
+    }, [filters.search, filters.month, filters.classroom_id, filters.status]);
+
     const change = (key: string, value: string) => setForm(current => ({ ...current, [key]: value }));
 
     const handleMonthChange = (val: string) => {
@@ -114,15 +134,19 @@ export default function Invoices({ invoices, academicYears, classrooms, filters,
         }));
     };
 
-    const apply = (event: React.FormEvent) => {
-        event.preventDefault();
+    const applyFilters = (next?: Partial<typeof filterState>) => {
+        const merged = { ...filterState, ...next };
         router.get('/admin/tagihan', {
-            ...filters,
-            ...form,
-            month: form.month,
-            year: form.year,
-            academic_year_id: form.academic_year_id,
+            search: merged.search.trim() || undefined,
+            month: merged.month || undefined,
+            classroom_id: merged.classroom_id || undefined,
+            status: merged.status || undefined,
         }, { preserveState: true, replace: true });
+    };
+
+    const handleFilterSubmit = (event: React.FormEvent) => {
+        event.preventDefault();
+        applyFilters();
     };
 
     const getCsrfToken = () => {
@@ -159,8 +183,8 @@ export default function Invoices({ invoices, academicYears, classrooms, filters,
                 setPreview(null);
                 setGenerateOpen(true);
             }
-        } catch (err) {
-            console.error('Error in openGenerate:', err);
+        } catch {
+            setErrorMessage('Gagal terhubung ke server untuk menghitung pratinjau tagihan.');
             setPreview(null);
             setGenerateOpen(true);
         } finally {
@@ -214,17 +238,12 @@ export default function Invoices({ invoices, academicYears, classrooms, filters,
                 </div>
             </header>
 
-            {page.flash?.success && <p className="notice" role="status">{page.flash.success}</p>}
             {errorMessage && <p className="notice text-red-700 bg-red-50 border border-red-200" role="alert">{errorMessage}</p>}
 
             <Tile title="Generate tagihan bulanan" className="invoice-generator">
                 <p>Buat tagihan SPP rutin untuk seluruh siswa aktif pada tahun ajaran terpilih.</p>
-                <form onSubmit={apply}>
+                <form onSubmit={(e) => { e.preventDefault(); openGenerate(); }}>
                     <div className="invoice-generator-grid">
-                        <label className="form-field">
-                            Cari siswa
-                            <input name="search" defaultValue={String(filters.search ?? '')} placeholder="Cari nama atau NIS" className="h-12 rounded-[12px] border border-stone-200 px-3" />
-                        </label>
                         <label className="form-field">
                             Bulan
                             <CustomSelect
@@ -268,14 +287,28 @@ export default function Invoices({ invoices, academicYears, classrooms, filters,
 
             <section className="data-panel invoice-list">
                 <div className="filter-bar">
-                    <form className="invoice-filters" onSubmit={apply}>
+                    <form className="invoice-filters" onSubmit={handleFilterSubmit}>
+                        <label className="form-field">
+                            Cari siswa
+                            <input
+                                name="search"
+                                value={filterState.search}
+                                onChange={e => setFilterState(curr => ({ ...curr, search: e.target.value }))}
+                                placeholder="Cari nama atau NIS"
+                                className="h-12 rounded-[12px] border border-stone-200 px-3"
+                            />
+                        </label>
                         <label className="form-field">
                             Bulan
                             <CustomSelect
                                 className="w-full"
                                 buttonClassName="h-12 rounded-[12px]"
-                                value={String(filters.month ?? '')}
-                                onChange={val => change('month', String(val))}
+                                value={filterState.month}
+                                onChange={val => {
+                                    const month = String(val);
+                                    setFilterState(curr => ({ ...curr, month }));
+                                    applyFilters({ month });
+                                }}
                                 options={[{ value: '', label: 'Semua bulan' }, ...months.map((m, i) => ({ value: String(i + 1), label: m }))]}
                             />
                         </label>
@@ -284,8 +317,12 @@ export default function Invoices({ invoices, academicYears, classrooms, filters,
                             <CustomSelect
                                 className="w-full"
                                 buttonClassName="h-12 rounded-[12px]"
-                                value={String(filters.classroom_id ?? '')}
-                                onChange={val => router.get('/admin/tagihan', { ...filters, classroom_id: val }, { preserveState: true, replace: true })}
+                                value={filterState.classroom_id}
+                                onChange={val => {
+                                    const classroom_id = String(val);
+                                    setFilterState(curr => ({ ...curr, classroom_id }));
+                                    applyFilters({ classroom_id });
+                                }}
                                 options={[{ value: '', label: 'Semua kelas' }, ...classrooms.map(c => ({ value: String(c.id), label: c.name }))]}
                             />
                         </label>
@@ -294,8 +331,12 @@ export default function Invoices({ invoices, academicYears, classrooms, filters,
                             <CustomSelect
                                 className="w-full"
                                 buttonClassName="h-12 rounded-[12px]"
-                                value={String(filters.status ?? '')}
-                                onChange={val => router.get('/admin/tagihan', { ...filters, status: val }, { preserveState: true, replace: true })}
+                                value={filterState.status}
+                                onChange={val => {
+                                    const status = String(val);
+                                    setFilterState(curr => ({ ...curr, status }));
+                                    applyFilters({ status });
+                                }}
                                 options={[
                                     { value: '', label: 'Semua status' },
                                     { value: 'lunas', label: 'Lunas' },
@@ -305,7 +346,7 @@ export default function Invoices({ invoices, academicYears, classrooms, filters,
                                 ]}
                             />
                         </label>
-                        <button className="button-secondary">Terapkan</button>
+                        <button type="submit" className="button-secondary">Terapkan</button>
                     </form>
                 </div>
                 <ResponsiveTable
@@ -340,7 +381,7 @@ export default function Invoices({ invoices, academicYears, classrooms, filters,
             {/* Modal Ubah Nominal Tagihan */}
             {editingInvoice && typeof document !== 'undefined' && createPortal(
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/40 backdrop-blur-xs overflow-hidden"
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/40 backdrop-blur-sm overflow-hidden"
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="edit-nominal-title"
@@ -405,7 +446,8 @@ export default function Invoices({ invoices, academicYears, classrooms, filters,
                                         id="input-net-amount"
                                         type="number"
                                         min="0"
-                                        step="1000"
+                                        max={editingInvoice.amount}
+                                        step="1"
                                         value={editAmount}
                                         onChange={(e) => {
                                             setEditAmount(e.target.value);

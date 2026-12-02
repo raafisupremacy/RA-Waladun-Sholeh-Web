@@ -38,11 +38,20 @@ export default function Form({
         expires_at: announcement?.expires_at ? announcement.expires_at.replace(' ', 'T').slice(0, 16) : '',
     });
 
-    const targetOptions = ['Semua', 'Kelompok A', 'Kelompok B', ...classrooms.map(c => c.name)];
+    const targetOptions = [
+        { key: 'all', label: 'Semua' },
+        { key: 'level:A', label: 'Kelompok A' },
+        { key: 'level:B', label: 'Kelompok B' },
+        ...classrooms.map(c => ({ key: `classroom:${c.id}`, label: c.name })),
+    ];
     const currentTargetValue =
         form.data.target === 'all'
-            ? 'Semua'
-            : form.data.target === 'level' ? `Kelompok ${form.data.target_level}` : classrooms.find(c => String(c.id) === form.data.classroom_id)?.name ?? 'Semua';
+            ? 'all'
+            : form.data.target === 'level'
+                ? `level:${form.data.target_level}`
+                : form.data.classroom_id
+                    ? `classroom:${form.data.classroom_id}`
+                    : 'all';
 
     const selectedClassroomName = classrooms.find(
         c => String(c.id) === form.data.classroom_id
@@ -93,11 +102,7 @@ export default function Form({
                         <span>Pengumuman</span>
                     </Link>
                     <span>/</span>
-                    <span className="text-stone-400">{editing ? 'Ubah' : 'Buat Baru'}</span>
-                </div>
-                <div className="flex items-center gap-2 text-xs font-medium text-emerald-600 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200/60">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                    <span>Draf Sinkron</span>
+                    <span className="text-stone-500">{editing ? 'Ubah' : 'Buat Baru'}</span>
                 </div>
             </div>
 
@@ -163,20 +168,19 @@ export default function Form({
                             options={targetOptions}
                             value={currentTargetValue}
                             onChange={val => {
-                                if (val === 'Semua') {
-                                    form.setData({ ...form.data, target: 'all', classroom_id: '' });
-                                } else if (val === 'Kelompok A' || val === 'Kelompok B') {
-                                    form.setData({ ...form.data, target: 'level', target_level: val.endsWith('A') ? 'A' : 'B', classroom_id: '' });
-                                } else {
-                                    const match = classrooms.find(c => c.name === val);
-                                    if (match) {
-                                        form.setData({ ...form.data, target: 'classroom', classroom_id: String(match.id) });
-                                    }
+                                if (val === 'all') {
+                                    form.setData({ ...form.data, target: 'all', target_level: '', classroom_id: '' });
+                                } else if (val.startsWith('level:')) {
+                                    form.setData({ ...form.data, target: 'level', target_level: val.slice(6), classroom_id: '' });
+                                } else if (val.startsWith('classroom:')) {
+                                    form.setData({ ...form.data, target: 'classroom', target_level: '', classroom_id: val.slice(10) });
                                 }
                             }}
                         />
-                        {form.errors.classroom_id && (
-                            <p className="mt-1.5 text-xs text-red-600 font-medium">{form.errors.classroom_id}</p>
+                        {(form.errors.classroom_id || form.errors.target || form.errors.target_level || form.errors.status) && (
+                            <p className="mt-1.5 text-xs text-red-600 font-medium">
+                                {form.errors.classroom_id || form.errors.target || form.errors.target_level || form.errors.status}
+                            </p>
                         )}
                     </div>
 
@@ -227,7 +231,7 @@ export default function Form({
                     </div>
 
                     <div className="bg-stone-50 rounded-3xl p-6 border border-stone-200/80 max-w-sm mx-auto lg:mx-0 shadow-sm">
-                        <div className="flex items-center justify-between text-[11px] font-bold text-stone-400 uppercase tracking-wider pb-3 border-b border-stone-200/60 mb-4">
+                        <div className="flex items-center justify-between text-xs font-bold text-stone-500 uppercase tracking-wider pb-3 border-b border-stone-200/60 mb-4">
                             <span>Beranda Orang Tua</span>
                             <span>Pratinjau</span>
                         </div>
@@ -236,14 +240,14 @@ export default function Form({
                         <div className="bg-white rounded-2xl p-5 border border-stone-100 shadow-sm space-y-3">
                             <div className="flex items-center justify-between">
                                 {form.data.is_pinned ? (
-                                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-stone-600 bg-stone-100 px-2 py-0.5 rounded-full">
-                                        <Pin size={11} strokeWidth={2} className="rotate-45" />
+                                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-600 bg-stone-100 px-2 py-0.5 rounded-full">
+                                        <Pin size={11} strokeWidth={2} />
                                         Disematkan
                                     </span>
                                 ) : (
                                     <span />
                                 )}
-                                <span className="text-xs text-stone-400">{formattedToday}</span>
+                                <span className="text-xs text-stone-500">{formattedToday}</span>
                             </div>
 
                             <h3 className="text-base font-bold text-stone-900 leading-snug">
@@ -259,7 +263,7 @@ export default function Form({
                                     <span>Baca selengkapnya</span>
                                     <ChevronRight size={13} strokeWidth={2} />
                                 </span>
-                                <span className="px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 font-medium text-[11px]">
+                                <span className="px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 font-medium text-xs">
                                     {form.data.target === 'classroom' && selectedClassroomName
                                         ? selectedClassroomName
                                         : form.data.target === 'level' ? `Kelompok ${form.data.target_level}`
@@ -268,8 +272,8 @@ export default function Form({
                             </div>
                         </div>
 
-                        <p className="text-[11px] text-stone-400 text-center mt-4 leading-relaxed">
-                            Disinkronkan secara langsung. Notifikasi push seluler akan terkirim ke akun terdaftar.
+                        <p className="text-xs text-stone-500 text-center mt-4 leading-relaxed">
+                            Pratinjau tampilan pengumuman pada beranda orang tua setelah diterbitkan.
                         </p>
                     </div>
                 </div>
@@ -278,8 +282,8 @@ export default function Form({
             {/* Sticky Bottom Action Bar */}
             <div className="fixed inset-x-0 bottom-0 z-30 bg-white/95 backdrop-blur-md border-t border-stone-200/80 py-4 px-6 shadow-lg">
                 <div className="max-w-7xl mx-auto flex items-center justify-between">
-                    <p className="text-xs text-stone-400 hidden sm:block">
-                        Draf otomatis tersimpan beberapa detik yang lalu
+                    <p className="text-xs text-stone-500 hidden sm:block">
+                        Simpan sebagai draf atau langsung terbitkan ke beranda orang tua.
                     </p>
                     <div className="flex items-center gap-3 ml-auto">
                         <button

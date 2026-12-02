@@ -3,9 +3,9 @@
 namespace App\Http\Middleware;
 
 use App\Models\SchoolSetting;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\Schema;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -33,9 +33,11 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $user = $request->user();
-        $settings = Schema::hasTable('school_settings')
-            ? SchoolSetting::query()->pluck('value', 'key')
-            : collect();
+        try {
+            $settings = SchoolSetting::query()->pluck('value', 'key');
+        } catch (QueryException) {
+            $settings = collect();
+        }
         $logoUrl = file_exists(public_path('brand/logo.png'))
             ? asset('brand/logo.png')
             : (file_exists(public_path('brand/logo.jpg')) ? asset('brand/logo.jpg') : null);

@@ -68,6 +68,7 @@ class MasterDataRequest extends FormRequest
             'admin.classrooms.teacher' => ['teacher_id' => ['required', 'integer', Rule::exists('teachers', 'id')]],
             'admin.classrooms.store' => [
                 'name' => 'required|string|max:255',
+                'level' => 'nullable|in:A,B',
                 'age_range' => 'required|string|max:50',
                 'teacher_id' => ['nullable', 'integer', Rule::exists('teachers', 'id')],
             ],
@@ -109,15 +110,16 @@ class MasterDataRequest extends FormRequest
 
             $yearId = AcademicYear::where('is_active', true)->value('id');
             $currentClassId = $this->route('classroom')?->id;
+            $teacherId = $this->integer('teacher_id');
             $conflict = Classroom::with('homeroomTeacher')
                 ->where('academic_year_id', $yearId)
-                ->where('homeroom_teacher_id', $this->integer('teacher_id'))
+                ->where(fn ($q) => $q->where('homeroom_teacher_id', $teacherId)->orWhereHas('teachers', fn ($t) => $t->where('teachers.id', $teacherId)))
                 ->when($currentClassId, fn ($query) => $query->where('id', '!=', $currentClassId))
                 ->first();
 
             if ($conflict) {
-                $teacher = Teacher::find($this->integer('teacher_id'));
-                $validator->errors()->add('teacher_id', "Guru {$teacher?->name} sudah menjadi wali kelas {$conflict->display_name} pada tahun ajaran ini.");
+                $teacher = Teacher::find($teacherId);
+                $validator->errors()->add('teacher_id', "Guru {$teacher?->name} sudah ditugaskan di kelas {$conflict->display_name} pada tahun ajaran ini.");
             }
         });
     }

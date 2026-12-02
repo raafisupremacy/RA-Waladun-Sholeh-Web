@@ -19,9 +19,11 @@ class JournalController extends Controller
     public function index(Request $request)
     {
         $teacher = auth()->user()->teacher;
-        $classroom = Classroom::where(fn ($q) => $q->where('homeroom_teacher_id', $teacher?->id)->orWhereHas('teachers', fn ($t) => $t->where('teachers.id', $teacher?->id)))
-            ->whereHas('academicYear', fn ($q) => $q->where('is_active', true))
-            ->first();
+        $classroom = $teacher
+            ? Classroom::where(fn ($q) => $q->where('homeroom_teacher_id', $teacher->id)->orWhereHas('teachers', fn ($t) => $t->where('teachers.id', $teacher->id)))
+                ->whereHas('academicYear', fn ($q) => $q->where('is_active', true))
+                ->first()
+            : null;
 
         $activeStudentsQuery = Student::visibleTo(auth()->user());
         if ($classroom) {
@@ -32,12 +34,12 @@ class JournalController extends Controller
         $totalStudents = (clone $activeStudentsQuery)->count();
         $visibleStudentIds = $activeStudentsQuery->pluck('students.id');
         $filledToday = DailyJournal::whereIn('student_id', $visibleStudentIds)
-            ->whereDate('journal_date', today())
+            ->whereDate('journal_date', today('Asia/Jakarta'))
             ->where('status', JournalStatus::Final)
             ->count();
 
         $filledTodayStudentIds = DailyJournal::whereIn('student_id', $visibleStudentIds)
-            ->whereDate('journal_date', today())
+            ->whereDate('journal_date', today('Asia/Jakarta'))
             ->where('status', JournalStatus::Final)
             ->pluck('student_id');
 
@@ -48,12 +50,15 @@ class JournalController extends Controller
         $query = DailyJournal::with('student')
             ->whereIn('student_id', $visibleStudentIds);
 
-        if ($request->filled('date')) {
-            $query->whereDate('journal_date', $request->input('date'));
+        $dateFilter = $request->input('date');
+        if (is_string($dateFilter) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFilter)) {
+            $query->whereDate('journal_date', $dateFilter);
+        } else {
+            $dateFilter = '';
         }
 
         if ($request->filled('q')) {
-            $q = $request->input('q');
+            $q = addcslashes(trim((string) $request->input('q')), '%_\\');
             $query->whereHas('student', fn ($s) => $s->where('name', 'like', "%{$q}%")->orWhere('nis', 'like', "%{$q}%"));
         }
 
@@ -104,9 +109,11 @@ class JournalController extends Controller
         abort_unless(Student::visibleTo(auth()->user())->whereKey($student->id)->exists(), 403);
 
         $teacher = auth()->user()->teacher;
-        $classroom = Classroom::where(fn ($q) => $q->where('homeroom_teacher_id', $teacher?->id)->orWhereHas('teachers', fn ($t) => $t->where('teachers.id', $teacher?->id)))
-            ->whereHas('academicYear', fn ($q) => $q->where('is_active', true))
-            ->first();
+        $classroom = $teacher
+            ? Classroom::where(fn ($q) => $q->where('homeroom_teacher_id', $teacher->id)->orWhereHas('teachers', fn ($t) => $t->where('teachers.id', $teacher->id)))
+                ->whereHas('academicYear', fn ($q) => $q->where('is_active', true))
+                ->first()
+            : null;
 
         // Get all active classroom students for prev / next navigation
         $classStudents = Student::visibleTo($request->user())
@@ -122,8 +129,12 @@ class JournalController extends Controller
             ? ['id' => $classStudents[$currentIndex + 1]->id, 'name' => $classStudents[$currentIndex + 1]->name]
             : null;
 
-        $date = $request->input('date') ?: today()->toDateString();
-        $dateFormatted = Carbon::parse($date)->locale('id')->translatedFormat('j M Y');
+        $requestedDate = $request->input('date');
+        $parsedDate = (is_string($requestedDate) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $requestedDate))
+            ? Carbon::createFromFormat('Y-m-d', $requestedDate, 'Asia/Jakarta')
+            : today('Asia/Jakarta');
+        $date = $parsedDate->toDateString();
+        $dateFormatted = $parsedDate->copy()->locale('id')->translatedFormat('j M Y');
 
         $journal = DailyJournal::with('assessments')
             ->where('student_id', $student->id)
@@ -144,10 +155,10 @@ class JournalController extends Controller
         $lockedUntilDate = null;
 
         if ($journal && $journal->status === JournalStatus::Final) {
-            $lockExpiry = $journal->journal_date->endOfDay()->addDays($editWindowDays);
-            $isLocked = $lockExpiry->isPast();
+            $lockExpiry = $journal->journal_date->copy()->timezone('Asia/Jakarta')->endOfDay()->addDays($editWindowDays);
+            $isLocked = $lockExpiry->lt(now('Asia/Jakarta'));
             $canEdit = ! $isLocked && Gate::forUser($request->user())->allows('update', $journal);
-            $lockedUntilDate = $journal->journal_date->addDays($editWindowDays)->locale('id')->translatedFormat('j M Y');
+            $lockedUntilDate = $journal->journal_date->copy()->addDays($editWindowDays)->locale('id')->translatedFormat('j M Y');
         }
 
         $assessmentsMap = [];
@@ -191,12 +202,16 @@ class JournalController extends Controller
     public function history(Request $request)
     {
         $teacher = $request->user()->teacher;
-        $classroom = Classroom::where(fn ($q) => $q->where('homeroom_teacher_id', $teacher?->id)->orWhereHas('teachers', fn ($t) => $t->where('teachers.id', $teacher?->id)))
-            ->whereHas('academicYear', fn ($q) => $q->where('is_active', true))
-            ->first();
+        $classroom = $teacher
+            ? Classroom::with('academicYear')
+                ->where(fn ($q) => $q->where('homeroom_teacher_id', $teacher->id)->orWhereHas('teachers', fn ($t) => $t->where('teachers.id', $teacher->id)))
+                ->whereHas('academicYear', fn ($q) => $q->where('is_active', true))
+                ->first()
+            : null;
 
-        $month = (int) ($request->integer('month') ?: now()->month);
-        $year = (int) ($request->integer('year') ?: now()->year);
+        $nowJakarta = now('Asia/Jakarta');
+        $month = max(1, min(12, (int) ($request->integer('month') ?: $nowJakarta->month)));
+        $year = max(2000, min(2100, (int) ($request->integer('year') ?: $nowJakarta->year)));
         $aspectFilter = $request->input('aspect') ?: 'all';
 
         $students = Student::visibleTo($request->user())
@@ -207,7 +222,7 @@ class JournalController extends Controller
         $selectedStudentId = (int) ($request->integer('student_id') ?: ($students->first()?->id ?? 0));
         $selectedStudent = $students->firstWhere('id', $selectedStudentId);
 
-        $startOfMonth = Carbon::createFromDate($year, $month, 1)->startOfMonth();
+        $startOfMonth = Carbon::createFromDate($year, $month, 1, 'Asia/Jakarta')->startOfMonth();
         $endOfMonth = $startOfMonth->copy()->endOfMonth();
         $schoolDays = app(SchoolCalendarService::class)->schoolDays($startOfMonth, $endOfMonth)
             ->map(fn ($date) => [
@@ -229,14 +244,19 @@ class JournalController extends Controller
         $journals = $journalsQuery->get();
 
         $journalsByDate = [];
+        $levelCounts = [];
         foreach ($journals as $journal) {
             $dateKey = $journal->journal_date->toDateString();
             $assessments = [];
             foreach ($journal->assessments as $assessment) {
+                $levelValue = $assessment->level->value;
                 $assessments[$assessment->aspect->value] = [
-                    'level' => $assessment->level->value,
+                    'level' => $levelValue,
                     'note' => $assessment->note ?? '',
                 ];
+                if ($journal->status === JournalStatus::Final) {
+                    $levelCounts[$levelValue] = ($levelCounts[$levelValue] ?? 0) + 1;
+                }
             }
             $journalsByDate[$dateKey] = [
                 'id' => $journal->id,
@@ -247,9 +267,32 @@ class JournalController extends Controller
             ];
         }
 
+        arsort($levelCounts);
+        $dominantLevel = $levelCounts ? strtoupper((string) array_key_first($levelCounts)) : '—';
+
         $effectiveSchoolDays = array_filter($schoolDays, fn ($d) => $d['is_past_or_today']);
         $totalSchoolDays = count($effectiveSchoolDays);
         $filledDays = count(array_filter($effectiveSchoolDays, fn ($d) => isset($journalsByDate[$d['date']]) && $journalsByDate[$d['date']]['status'] === 'final'));
+        $completionPercent = $totalSchoolDays > 0 ? (int) round(($filledDays / $totalSchoolDays) * 100) : 0;
+
+        $availableMonths = [];
+        $ayStart = $classroom?->academicYear?->start_date
+            ? Carbon::parse($classroom->academicYear->start_date, 'Asia/Jakarta')->startOfMonth()
+            : $startOfMonth->copy()->subMonths(5)->startOfMonth();
+        for ($i = 0; $i < 12; $i++) {
+            $cursor = $ayStart->copy()->addMonths($i);
+            $availableMonths[] = [
+                'value' => "{$cursor->year}-{$cursor->month}",
+                'label' => $cursor->copy()->locale('id')->translatedFormat('F Y'),
+            ];
+        }
+        $currentKey = "{$year}-{$month}";
+        if (! collect($availableMonths)->contains('value', $currentKey)) {
+            array_unshift($availableMonths, [
+                'value' => $currentKey,
+                'label' => $startOfMonth->copy()->locale('id')->translatedFormat('F Y'),
+            ]);
+        }
 
         return Inertia::render('Guru/JournalHistory', [
             'classroom' => $classroom ? [
@@ -264,15 +307,16 @@ class JournalController extends Controller
             ] : null,
             'month' => $month,
             'year' => $year,
-            'month_name' => Carbon::createFromDate($year, $month, 1)->locale('id')->translatedFormat('F Y'),
+            'month_name' => $startOfMonth->copy()->locale('id')->translatedFormat('F Y'),
+            'available_months' => $availableMonths,
             'aspect_filter' => $aspectFilter,
             'school_days' => $schoolDays,
             'journals_by_date' => $journalsByDate,
             'stats' => [
                 'filled_days' => $filledDays,
                 'total_days' => $totalSchoolDays,
-                'attendance_percent' => 100,
-                'dominant_level' => 'BSH/BSB',
+                'attendance_percent' => $completionPercent,
+                'dominant_level' => $dominantLevel,
             ],
             'journals' => $journals->map(fn ($j) => $this->summary($j, true))->values()->all(),
         ]);
@@ -280,11 +324,12 @@ class JournalController extends Controller
 
     public function store(Request $r, JournalService $s)
     {
+        abort_unless($r->user()->teacher, 403);
         $data = $r->validate([
-            'student_id' => 'required',
-            'classroom_id' => 'required',
+            'student_id' => 'required|integer',
+            'classroom_id' => 'required|integer',
             'journal_date' => 'required|date',
-            'activity_summary' => 'nullable|string',
+            'activity_summary' => 'nullable|string|max:5000',
             'assessments' => 'nullable|array',
             'id' => 'nullable|integer',
         ]);
@@ -295,17 +340,18 @@ class JournalController extends Controller
             return response()->json([
                 'status' => 'ok',
                 'journal_id' => $journal->id,
-                'saved_at' => now()->format('H.i'),
+                'saved_at' => now('Asia/Jakarta')->format('H.i'),
             ]);
         }
 
-        return back()->with('saved_at', now()->format('H.i'));
+        return back()->with('saved_at', now('Asia/Jakarta')->format('H.i'));
     }
 
     public function finalize(DailyJournal $journal, Request $r, JournalService $s)
     {
+        abort_unless($r->user()->teacher, 403);
         $data = $r->validate([
-            'activity_summary' => 'nullable|string',
+            'activity_summary' => 'nullable|string|max:5000',
             'assessments' => 'required|array',
         ]);
 
@@ -315,7 +361,7 @@ class JournalController extends Controller
             return response()->json([
                 'status' => 'final',
                 'journal_id' => $finalized->id,
-                'saved_at' => now()->format('H.i'),
+                'saved_at' => now('Asia/Jakarta')->format('H.i'),
             ]);
         }
 

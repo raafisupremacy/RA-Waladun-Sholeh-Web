@@ -16,6 +16,15 @@ class AuditLog extends Model
 
     protected $casts = ['old_values' => 'array', 'new_values' => 'array', 'created_at' => 'datetime'];
 
+    protected static function booted(): void
+    {
+        static::creating(function (AuditLog $log): void {
+            if ($log->created_at === null) {
+                $log->created_at = now('Asia/Jakarta');
+            }
+        });
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

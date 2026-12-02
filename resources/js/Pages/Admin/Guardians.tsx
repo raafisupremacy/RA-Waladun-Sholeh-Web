@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { getAdminLayout } from '@/Layouts/AdminLayout';
 import StatusCapsule from '@/Components/StatusCapsule';
@@ -41,9 +41,24 @@ export default function Guardians({
     const [search, setSearch] = useState(filters.search ?? '');
     const [selected, setSelected] = useState<Guardian | null>(null);
     const [busy, setBusy] = useState(false);
+    const [accountBusy, setAccountBusy] = useState(false);
     const [editing, setEditing] = useState<Guardian | null>(null);
     const [accountAction, setAccountAction] = useState<Guardian | null>(null);
     const editForm = useForm({ name: '', email: '', phone: '', address: '' });
+
+    useEffect(() => {
+        if (!editing) return;
+        const orig = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape' && !editForm.processing) setEditing(null);
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => {
+            document.body.style.overflow = orig;
+            window.removeEventListener('keydown', onKeyDown);
+        };
+    }, [editing, editForm.processing]);
 
     const openEdit = (guardian: Guardian) => {
         setEditing(guardian);
@@ -210,13 +225,7 @@ export default function Guardians({
                                                 <td className="py-4 px-3 text-stone-600">{guardian.phone || '—'}</td>
                                                 <td className="py-4 px-3 text-stone-800">{childrenDisplay}</td>
                                                 <td className="py-4 px-3">
-                                                    {status === 'belum_masuk' ? (
-                                                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
-                                                            Belum pernah masuk
-                                                        </span>
-                                                    ) : (
-                                                        <StatusCapsule status={status} />
-                                                    )}
+                                                    <StatusCapsule status={status} />
                                                 </td>
                                                 <td className="py-4 px-3 text-right">
                                                     <div className="flex justify-end gap-3">
@@ -253,13 +262,7 @@ export default function Guardians({
                                                 <h3 className="font-semibold text-stone-900 text-sm">{guardian.name}</h3>
                                                 <p className="text-xs text-stone-500">{guardian.email}</p>
                                             </div>
-                                            {status === 'belum_masuk' ? (
-                                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-100 text-amber-800">
-                                                    Belum pernah masuk
-                                                </span>
-                                            ) : (
-                                                <StatusCapsule status={status} />
-                                            )}
+                                            <StatusCapsule status={status} />
                                         </div>
 
                                         <div className="grid grid-cols-2 gap-2 text-xs bg-stone-50/80 rounded-2xl p-3 border border-stone-100">
@@ -273,9 +276,9 @@ export default function Guardians({
                                             </div>
                                         </div>
 
-                                        <div className="flex justify-end pt-1">
+                                        <div className="flex flex-wrap justify-end gap-3 pt-1">
                                             <button type="button" onClick={() => openEdit(guardian)} className="text-xs font-semibold text-[var(--primary)] hover:underline">Ubah</button>
-                                            <button type="button" onClick={() => setAccountAction(guardian)} className="ml-3 text-xs font-semibold text-stone-600 hover:underline">{guardian.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
+                                            <button type="button" onClick={() => setAccountAction(guardian)} className="text-xs font-semibold text-stone-600 hover:underline">{guardian.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
                                             <button
                                                 type="button"
                                                 onClick={() => setSelected(guardian)}
@@ -294,7 +297,7 @@ export default function Guardians({
                             <p>
                                 Menampilkan {guardians.from ?? 0}–{guardians.to ?? 0} dari {guardians.total} orang tua
                             </p>
-                            <nav className="inline-flex items-center gap-1.5" aria-label="Navigasi halaman">
+                            <nav className="inline-flex flex-wrap items-center justify-center gap-1.5" aria-label="Navigasi halaman">
                                 {guardians.links.map((link, idx) => {
                                     const isPrev = link.label.toLowerCase().includes('previous') || link.label.includes('Sebelumnya') || link.label.includes('&laquo;');
                                     const isNext = link.label.toLowerCase().includes('next') || link.label.includes('Selanjutnya') || link.label.includes('&raquo;');
@@ -365,15 +368,37 @@ export default function Guardians({
                 title={`${accountAction?.is_active ? 'Nonaktifkan' : 'Aktifkan kembali'} akun ${accountAction?.name}?`}
                 description={accountAction?.is_active ? 'Akun tidak dapat masuk dan tidak akan menerima tagihan baru.' : 'Akun dapat masuk kembali setelah diaktifkan.'}
                 confirmLabel={accountAction?.is_active ? 'Nonaktifkan' : 'Aktifkan'}
-                onCancel={() => setAccountAction(null)}
-                onConfirm={() => { if (accountAction) router.post(`/admin/orang-tua/${accountAction.id}/${accountAction.is_active ? 'nonaktifkan' : 'aktifkan'}`, {}, { onSuccess: () => setAccountAction(null) }); }}
+                busy={accountBusy}
+                onCancel={() => { if (!accountBusy) setAccountAction(null); }}
+                onConfirm={() => {
+                    if (accountAction) {
+                        router.post(`/admin/orang-tua/${accountAction.id}/${accountAction.is_active ? 'nonaktifkan' : 'aktifkan'}`, {}, {
+                            onStart: () => setAccountBusy(true),
+                            onFinish: () => setAccountBusy(false),
+                            onSuccess: () => setAccountAction(null),
+                        });
+                    }
+                }}
             />
             {editing && (
-                <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
-                    <form className="w-full max-w-lg rounded-3xl bg-white p-6 space-y-4" onSubmit={(event) => { event.preventDefault(); editForm.put(`/admin/orang-tua/${editing.id}`, { onSuccess: () => setEditing(null) }); }}>
-                        <div className="flex items-center justify-between"><h2 className="text-xl font-semibold">Ubah data orang tua</h2><button type="button" onClick={() => setEditing(null)}><X /></button></div>
+                <div
+                    className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="edit-guardian-title"
+                    onClick={(e) => {
+                        if (e.target === e.currentTarget && !editForm.processing) setEditing(null);
+                    }}
+                >
+                    <form className="w-full max-w-lg rounded-3xl bg-white p-6 space-y-4 shadow-2xl" onSubmit={(event) => { event.preventDefault(); editForm.put(`/admin/orang-tua/${editing.id}`, { onSuccess: () => setEditing(null) }); }}>
+                        <div className="flex items-center justify-between">
+                            <h2 id="edit-guardian-title" className="text-xl font-semibold">Ubah data orang tua</h2>
+                            <button type="button" aria-label="Tutup" onClick={() => { if (!editForm.processing) setEditing(null); }} className="p-1.5 rounded-full text-stone-500 hover:bg-stone-100">
+                                <X size={18} />
+                            </button>
+                        </div>
                         {(['name', 'email', 'phone', 'address'] as const).map((field) => <div key={field}><label className="block text-sm font-medium mb-1" htmlFor={`guardian-${field}`}>{field === 'name' ? 'Nama' : field === 'email' ? 'Email' : field === 'phone' ? 'Nomor HP' : 'Alamat'}</label><input id={`guardian-${field}`} value={editForm.data[field]} onChange={(event) => editForm.setData(field, event.target.value)} className="w-full rounded-xl border border-stone-200 px-4 py-3" required={field !== 'address'} />{editForm.errors[field] && <p className="text-sm text-red-600 mt-1">{editForm.errors[field]}</p>}</div>)}
-                        <div className="flex justify-end gap-3"><button type="button" className="button-secondary" onClick={() => setEditing(null)}>Batal</button><button className="button-primary" disabled={editForm.processing}>Simpan</button></div>
+                        <div className="flex justify-end gap-3"><button type="button" className="button-secondary" disabled={editForm.processing} onClick={() => setEditing(null)}>Batal</button><button className="button-primary" disabled={editForm.processing}>Simpan</button></div>
                     </form>
                 </div>
             )}

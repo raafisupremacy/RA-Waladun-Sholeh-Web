@@ -111,10 +111,10 @@ export default function Dashboard({
                 )}
 
                 {/* Hero Tile: Class Title, Date, Progress */}
-                <section className="tile p-6 md:p-8 bg-white rounded-[24px] border border-[var(--border)] shadow-xs">
-                    <p className="text-3xl md:text-4xl font-bold tracking-tight text-[var(--text)]">
+                <section className="tile p-6 md:p-8 bg-white rounded-[24px] border border-[var(--border)] shadow-sm">
+                    <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-[var(--text)] m-0">
                         {classroom?.name ?? 'Wali Kelas'}
-                    </p>
+                    </h1>
                     <p className="text-[var(--text-2)] text-base md:text-lg mt-1 font-normal">
                         {date}
                     </p>
@@ -135,7 +135,7 @@ export default function Dashboard({
                 </section>
 
                 {/* Main Content: Filter & Student Grid */}
-                <section className="tile p-6 md:p-8 bg-white rounded-[28px] border border-[var(--border)] shadow-xs">
+                <section className="tile p-6 md:p-8 bg-white rounded-[28px] border border-[var(--border)] shadow-sm">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-[var(--border)]">
                         <SegmentedControl
                             options={filterOptions}

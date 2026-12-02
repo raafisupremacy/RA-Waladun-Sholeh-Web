@@ -4,8 +4,9 @@ namespace App\Exports;
 
 use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\WithHeadings;
+use Maatwebsite\Excel\Concerns\WithStrictNullComparison;
 
-class ClassSummaryExport implements FromArray, WithHeadings
+class ClassSummaryExport implements FromArray, WithHeadings, WithStrictNullComparison
 {
     public function __construct(private array $summary) {}
 
@@ -17,7 +18,7 @@ class ClassSummaryExport implements FromArray, WithHeadings
     public function array(): array
     {
         $rows = collect($this->summary['classes'])->map(fn ($row) => [
-            $row['name'], $row['teacher_name'], $row['student_count'], $row['invoice_count'],
+            $this->safeCell($row['name']), $this->safeCell($row['teacher_name']), $row['student_count'], $row['invoice_count'],
             $row['received_amount'] + $row['outstanding_amount'], $row['received_amount'],
             $row['outstanding_amount'], $row['pending_count'], $row['overdue_count'], $row['achievement_percentage'].'%',
         ])->all();
@@ -25,5 +26,12 @@ class ClassSummaryExport implements FromArray, WithHeadings
         $rows[] = ['Total', '', $total['student_count'], $total['invoice_count'], $total['received_amount'] + $total['outstanding_amount'], $total['received_amount'], $total['outstanding_amount'], $total['pending_count'], $total['overdue_count'], $total['achievement_percentage'].'%'];
 
         return $rows;
+    }
+
+    private function safeCell(?string $value): string
+    {
+        $value = (string) ($value ?? '');
+
+        return preg_match('/^[=+\-@\t\r]/', $value) ? "'".$value : $value;
     }
 }

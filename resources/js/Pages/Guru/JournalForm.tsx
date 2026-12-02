@@ -68,9 +68,7 @@ export default function JournalForm({
 }: Props) {
     const pageProps = usePage().props as { appName?: string; schoolSettings?: Record<string, string> };
 
-    const [selectedDate, setSelectedDate] = useState(date);
-    const [activitySummary, setActivitySummary] = useState(journal?.activity_summary ?? '');
-    const [assessments, setAssessments] = useState<Record<AspectKey, AssessmentItem>>(() => {
+    const buildInitialAssessments = useCallback((source?: Props['journal']): Record<AspectKey, AssessmentItem> => {
         const initial: Record<AspectKey, AssessmentItem> = {
             nilai_agama_moral: { level: '', note: '' },
             fisik_motorik: { level: '', note: '' },
@@ -78,18 +76,22 @@ export default function JournalForm({
             bahasa: { level: '', note: '' },
             sosial_emosional: { level: '', note: '' },
         };
-        if (journal?.assessments) {
+        if (source?.assessments) {
             for (const asp of ASPECTS) {
-                if (journal.assessments[asp.key]) {
+                if (source.assessments[asp.key]) {
                     initial[asp.key] = {
-                        level: journal.assessments[asp.key].level || '',
-                        note: journal.assessments[asp.key].note || '',
+                        level: source.assessments[asp.key].level || '',
+                        note: source.assessments[asp.key].note || '',
                     };
                 }
             }
         }
         return initial;
-    });
+    }, []);
+
+    const [selectedDate, setSelectedDate] = useState(date);
+    const [activitySummary, setActivitySummary] = useState(journal?.activity_summary ?? '');
+    const [assessments, setAssessments] = useState<Record<AspectKey, AssessmentItem>>(() => buildInitialAssessments(journal));
 
     const isFinalized = journal?.status === 'final';
     const [isEditingUnlocked, setIsEditingUnlocked] = useState(!isFinalized);
@@ -100,8 +102,35 @@ export default function JournalForm({
     const [generalError, setGeneralError] = useState<string | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
+    const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const isFirstRender = useRef(true);
+
+    // Reset local state and cancel any pending autosave when switching student or date
+    useEffect(() => {
+        if (debounceTimerRef.current) {
+            clearTimeout(debounceTimerRef.current);
+            debounceTimerRef.current = null;
+        }
+        isFirstRender.current = true;
+        const finalized = journal?.status === 'final';
+        setSelectedDate(date);
+        setActivitySummary(journal?.activity_summary ?? '');
+        setAssessments(buildInitialAssessments(journal));
+        setIsEditingUnlocked(!finalized);
+        setSavedNotice(finalized ? `Tersimpan pada ${date_formatted}` : null);
+        setValidationErrors({});
+        setGeneralError(null);
+        setIsSubmitting(false);
+    }, [student.id, date, journal, date_formatted, buildInitialAssessments]);
+
+    useEffect(() => {
+        return () => {
+            if (debounceTimerRef.current) {
+                clearTimeout(debounceTimerRef.current);
+                debounceTimerRef.current = null;
+            }
+        };
+    }, []);
 
     const isReadOnly = is_locked || (!isEditingUnlocked && isFinalized);
 
@@ -161,6 +190,10 @@ export default function JournalForm({
 
     const handleManualSaveDraft = async () => {
         if (isReadOnly || !classroom) return;
+        if (debounceTimerRef.current) {
+            clearTimeout(debounceTimerRef.current);
+            debounceTimerRef.current = null;
+        }
         setIsSubmitting(true);
         try {
             await axios.post('/guru/jurnal', {
@@ -199,6 +232,10 @@ export default function JournalForm({
             return;
         }
 
+        if (debounceTimerRef.current) {
+            clearTimeout(debounceTimerRef.current);
+            debounceTimerRef.current = null;
+        }
         setIsSubmitting(true);
         // First ensure draft is saved/updated, then finalize
         axios.post('/guru/jurnal', {
@@ -325,7 +362,7 @@ export default function JournalForm({
                 )}
 
                 {/* Kegiatan Hari Ini Card */}
-                <section className="tile p-6 md:p-8 bg-white rounded-[28px] border border-[var(--border)] shadow-xs">
+                <section className="tile p-6 md:p-8 bg-white rounded-[28px] border border-[var(--border)] shadow-sm">
                     <label htmlFor="activity-summary" className="block text-lg font-bold text-[var(--text)] mb-3">
                         Kegiatan hari ini
                     </label>
@@ -352,7 +389,7 @@ export default function JournalForm({
                         return (
                             <section
                                 key={aspect.key}
-                                className={`tile p-6 md:p-8 bg-white rounded-[28px] border shadow-xs transition-all ${
+                                className={`tile p-6 md:p-8 bg-white rounded-[28px] border shadow-sm transition-all ${
                                     hasError
                                         ? 'border-[#E02020] ring-1 ring-[#E02020]'
                                         : 'border-[var(--border)]'
@@ -401,7 +438,7 @@ export default function JournalForm({
             </div>
 
             {/* Sticky Bottom Action Bar */}
-            <div className="fixed-action-bar fixed bottom-[64px] sm:bottom-0 left-0 right-0 z-30 w-full !max-w-none bg-[#FBFBFD]/92 backdrop-blur-[20px] [backdrop-filter:saturate(180%)_blur(20px)] border-t border-[var(--separator)] px-4 md:px-8 py-3.5 shadow-sm">
+            <div className="fixed-action-bar fixed bottom-[64px] lg:bottom-0 left-0 right-0 z-30 w-full !max-w-none bg-[#FBFBFD]/92 backdrop-blur-[20px] [backdrop-filter:saturate(180%)_blur(20px)] border-t border-[var(--separator)] px-4 md:px-8 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] shadow-sm">
                 <div className="max-w-[760px] w-full mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div className="text-xs md:text-sm">
                         {generalError ? (
@@ -448,7 +485,7 @@ export default function JournalForm({
                                     type="button"
                                     disabled={isSubmitting}
                                     onClick={handleFinalize}
-                                    className="bg-[var(--accent,var(--primary))] text-white text-sm px-6 py-2.5 rounded-full font-semibold hover:bg-[var(--primary-hover)] active:scale-[0.98] transition-all duration-150 shadow-xs disabled:opacity-50"
+                                    className="bg-[var(--accent,var(--primary))] text-white text-sm px-6 py-2.5 rounded-full font-semibold hover:bg-[var(--primary-hover)] active:scale-[0.98] transition-all duration-150 shadow-sm disabled:opacity-50"
                                 >
                                     {isSubmitting ? 'Menyimpan...' : 'Simpan jurnal'}
                                 </button>

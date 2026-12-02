@@ -2,7 +2,7 @@ import InputError from '@/Components/InputError';
 import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
 import GuestLayout from '@/Layouts/GuestLayout';
-import { Head, useForm } from '@inertiajs/react';
+import { Head, Link, useForm } from '@inertiajs/react';
 import { FormEventHandler } from 'react';
 
 export default function ForgotPassword({ status }: { status?: string }) {
@@ -34,12 +34,12 @@ export default function ForgotPassword({ status }: { status?: string }) {
             <form onSubmit={submit} className="auth-form">
                 <div>
                     <label htmlFor="email" className="input-label">Email</label>
-                    <TextInput id="email" type="email" name="email" value={data.email} placeholder="nama@email.com" onChange={(e) => setData('email', e.target.value)} />
+                    <TextInput id="email" type="email" name="email" value={data.email} className={errors.email ? 'input-error' : ''} placeholder="nama@email.com" onChange={(e) => setData('email', e.target.value)} />
+                    <InputError message={errors.email} />
                 </div>
 
-                <InputError message={errors.email} className="mt-2" />
-
                 <PrimaryButton disabled={processing}>Kirim tautan</PrimaryButton>
+                <Link href={route('login')} className="auth-link">Kembali ke halaman masuk</Link>
             </form>
         </GuestLayout>
     );

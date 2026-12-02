@@ -6,8 +6,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
+use Maatwebsite\Excel\Concerns\WithStrictNullComparison;
 
-class FinanceReportExport implements FromQuery, WithHeadings, WithMapping
+class FinanceReportExport implements FromQuery, WithHeadings, WithMapping, WithStrictNullComparison
 {
     public function __construct(private Builder $builder) {}
 
@@ -27,11 +28,18 @@ class FinanceReportExport implements FromQuery, WithHeadings, WithMapping
         $net = $invoice->net_amount ?? ($invoice->amount - $invoice->discount_amount);
 
         return [
-            $invoice->invoice_number,
-            $invoice->student?->name ?? '—',
-            ucfirst(str_replace('_', ' ', $status)),
+            $this->safeCell($invoice->invoice_number),
+            $this->safeCell($invoice->student?->name ?? '—'),
+            ucfirst(str_replace('_', ' ', (string) $status)),
             $invoice->due_date?->format('Y-m-d') ?? '—',
-            $net,
+            (int) $net,
         ];
+    }
+
+    private function safeCell(?string $value): string
+    {
+        $value = (string) ($value ?? '');
+
+        return preg_match('/^[=+\-@\t\r]/', $value) ? "'".$value : $value;
     }
 }

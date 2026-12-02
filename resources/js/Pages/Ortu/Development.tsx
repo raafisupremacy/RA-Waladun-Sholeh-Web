@@ -87,6 +87,12 @@ export default function Development({
         router.get('/ortu/perkembangan', { student_id: childId, month, year }, { preserveState: false });
     };
 
+    const monthHref = (m: number, y: number) => {
+        const params = new URLSearchParams({ month: String(m), year: String(y) });
+        if (selectedStudentId) params.set('student_id', String(selectedStudentId));
+        return `/ortu/perkembangan?${params.toString()}`;
+    };
+
     return (
         <>
             <Head title="Perkembangan Anak" />
@@ -98,7 +104,7 @@ export default function Development({
                         <p className="text-xs uppercase tracking-wider text-[var(--text-2)] font-semibold">
                             Perkembangan
                         </p>
-                        <div className="flex items-center gap-2 mt-1">
+                        <div className="flex flex-wrap items-center gap-2 mt-1">
                             <h1 className="text-2xl md:text-3xl font-bold text-[var(--text)] tracking-tight">
                                 {selectedStudent?.name ?? 'Anak'}
                             </h1>
@@ -121,10 +127,10 @@ export default function Development({
 
                     <div className="flex flex-wrap items-center gap-3 self-start md:self-auto">
                         {/* Month Navigator */}
-                        <div className="h-10 inline-flex items-center gap-1 bg-white p-1 rounded-full border border-[var(--separator)] shadow-2xs">
+                        <div className="min-h-[48px] inline-flex items-center gap-1 bg-white px-1.5 py-1 rounded-full border border-[var(--separator)] shadow-sm">
                             <Link
-                                href={`/ortu/perkembangan?student_id=${selectedStudentId}&month=${prev_month.month}&year=${prev_month.year}`}
-                                className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[var(--text-2)] hover:text-[var(--text)] hover:bg-stone-100 active:scale-95 transition-all"
+                                href={monthHref(prev_month.month, prev_month.year)}
+                                className="!min-h-0 w-9 h-9 rounded-full inline-flex items-center justify-center text-[var(--text-2)] hover:text-[var(--text)] hover:bg-stone-100 active:scale-95 transition-all"
                                 aria-label="Bulan sebelumnya"
                             >
                                 <ChevronLeft size={16} strokeWidth={2.2} />
@@ -133,8 +139,8 @@ export default function Development({
                                 {month_name}
                             </span>
                             <Link
-                                href={`/ortu/perkembangan?student_id=${selectedStudentId}&month=${next_month.month}&year=${next_month.year}`}
-                                className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[var(--text-2)] hover:text-[var(--text)] hover:bg-stone-100 active:scale-95 transition-all"
+                                href={monthHref(next_month.month, next_month.year)}
+                                className="!min-h-0 w-9 h-9 rounded-full inline-flex items-center justify-center text-[var(--text-2)] hover:text-[var(--text)] hover:bg-stone-100 active:scale-95 transition-all"
                                 aria-label="Bulan berikutnya"
                             >
                                 <ChevronRight size={16} strokeWidth={2.2} />
@@ -145,7 +151,7 @@ export default function Development({
                         {selectedStudentId && (
                             <a
                                 href={`/ortu/perkembangan/${selectedStudentId}/laporan`}
-                                className="h-10 inline-flex items-center gap-2 px-4 rounded-full border border-[var(--separator)] bg-white text-[var(--accent)] text-sm font-semibold hover:bg-[var(--accent-soft)] hover:border-blue-200 active:scale-98 transition-all shadow-2xs"
+                                className="min-h-[48px] inline-flex items-center gap-2 px-4 rounded-full border border-[var(--separator)] bg-white text-[var(--accent)] text-sm font-semibold hover:bg-[var(--accent-soft)] hover:border-blue-200 active:scale-[0.98] transition-all shadow-sm"
                             >
                                 <Download size={14} strokeWidth={2.2} aria-hidden="true" className="shrink-0" />
                                 <span>Unduh laporan</span>
@@ -190,7 +196,7 @@ export default function Development({
                             journals.data.map((journal) => (
                                 <section
                                     key={journal.id}
-                                    className="tile p-6 md:p-8 bg-white rounded-[28px] border border-[var(--border)] shadow-xs space-y-4"
+                                    className="tile p-6 md:p-8 bg-white rounded-[28px] border border-[var(--border)] shadow-sm space-y-4"
                                 >
                                     <div>
                                         <h2 className="text-lg md:text-xl font-bold text-[var(--text)]">
@@ -245,7 +251,7 @@ export default function Development({
                             anecdotes.data.map((note) => (
                                 <article
                                     key={note.id}
-                                    className="tile p-6 md:p-8 bg-white rounded-[28px] border border-[var(--border)] shadow-xs space-y-4"
+                                    className="tile p-6 md:p-8 bg-white rounded-[28px] border border-[var(--border)] shadow-sm space-y-4"
                                 >
                                     <div className="border-b border-[var(--border)] pb-3">
                                         <span className="text-xs md:text-sm font-medium text-[var(--text-2)]">
@@ -337,7 +343,7 @@ export default function Development({
                     <div className="p-3.5 rounded-2xl bg-[#C9E2FC] border border-[#93C5FD] space-y-1">
                         <div className="flex items-center gap-2">
                             <StatusCapsule status="BSH" />
-                            <span className="font-semibold text-xs text-[#0B6BC5]">Berkembang Sesuai Harapan</span>
+                            <span className="font-semibold text-xs text-[#07539A]">Berkembang Sesuai Harapan</span>
                         </div>
                         <p className="text-xs text-[var(--text-2)] leading-relaxed">
                             Anak sudah dapat melakukannya secara mandiri dan konsisten tanpa harus diingatkan atau dicontohkan.

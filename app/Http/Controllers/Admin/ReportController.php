@@ -19,17 +19,42 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class ReportController extends Controller
 {
-    public function index(Request $request, ReportService $reports)
+    private function sanitizedFilters(Request $request): array
     {
         $tab = $request->input('tab', 'rekap');
-        $filters = $request->only(['start_date', 'end_date', 'academic_year_id', 'classroom_id', 'status', 'tab']);
-        $filters['tab'] = $tab;
+        $tab = in_array($tab, ['rekap', 'tunggakan', 'ringkasan_kelas'], true) ? $tab : 'rekap';
+
+        $startDate = $request->input('start_date');
+        $endDate = $request->input('end_date');
+        $academicYearId = $request->filled('academic_year_id') && is_numeric($request->input('academic_year_id'))
+            ? (int) $request->input('academic_year_id')
+            : null;
+        $classroomId = $request->filled('classroom_id') && is_numeric($request->input('classroom_id'))
+            ? (int) $request->input('classroom_id')
+            : null;
+        $status = $request->input('status');
+        $status = in_array($status, ['lunas', 'menunggu_verifikasi', 'belum_bayar', 'ditolak'], true) ? $status : null;
+
+        return [
+            'tab' => $tab,
+            'start_date' => is_string($startDate) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $startDate) ? $startDate : null,
+            'end_date' => is_string($endDate) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $endDate) ? $endDate : null,
+            'academic_year_id' => $academicYearId,
+            'classroom_id' => $classroomId,
+            'status' => $status,
+        ];
+    }
+
+    public function index(Request $request, ReportService $reports)
+    {
+        $filters = $this->sanitizedFilters($request);
+        $tab = $filters['tab'];
 
         $academicYears = AcademicYear::latest('start_date')->get(['id', 'name'])->map->only(['id', 'name']);
         $classrooms = Classroom::latest()->get(['id', 'name', 'level', 'academic_year_id'])->map(fn ($c) => ['id' => $c->id, 'name' => $c->display_name, 'academic_year_id' => $c->academic_year_id]);
 
         if ($tab === 'tunggakan') {
-            $overdueList = $reports->overdueStudents(30, $filters['academic_year_id'] ?? null, $filters);
+            $overdueList = $reports->overdueStudents(30, $filters['academic_year_id'], $filters);
             $totalOverdue = array_sum(array_column($overdueList, 'amount'));
 
             return Inertia::render('Admin/Reports', [
@@ -44,7 +69,7 @@ class ReportController extends Controller
         }
 
         if ($tab === 'ringkasan_kelas') {
-            $classSummary = $reports->classSummaryReport($filters['academic_year_id'] ?? null);
+            $classSummary = $reports->classSummaryReport($filters['academic_year_id']);
 
             return Inertia::render('Admin/Reports', [
                 'tab' => 'ringkasan_kelas',
@@ -64,7 +89,7 @@ class ReportController extends Controller
                 'name' => $invoice->student->name,
                 'nis' => $invoice->student->nis,
             ] : null,
-            'classroom' => $invoice->student?->enrollments?->first()?->classroom?->display_name ?? '—',
+            'classroom' => ($invoice->student?->enrollments?->firstWhere('academic_year_id', $invoice->academic_year_id) ?? $invoice->student?->enrollments?->first())?->classroom?->display_name ?? '—',
             'status' => $invoice->status?->value,
             'due_date' => $invoice->due_date?->toDateString(),
             'due_date_formatted' => $invoice->due_date ? Carbon::parse($invoice->due_date)->locale('id')->isoFormat('D MMM Y') : '—',
@@ -87,12 +112,12 @@ class ReportController extends Controller
 
     public function pdf(Request $request, ReportService $reports)
     {
-        $tab = $request->input('tab', 'rekap');
-        $filters = $request->only(['start_date', 'end_date', 'academic_year_id', 'classroom_id', 'status', 'tab']);
+        $filters = $this->sanitizedFilters($request);
+        $tab = $filters['tab'];
         $schoolName = SchoolSetting::where('key', 'school_name')->value('value') ?? '';
 
         if ($tab === 'tunggakan') {
-            $overdueList = $reports->overdueStudents(30, $filters['academic_year_id'] ?? null, $filters);
+            $overdueList = $reports->overdueStudents(30, $filters['academic_year_id'], $filters);
             $totalOverdue = array_sum(array_column($overdueList, 'amount'));
 
             return Pdf::loadView('exports.finance-report', [
@@ -106,7 +131,7 @@ class ReportController extends Controller
         }
 
         if ($tab === 'ringkasan_kelas') {
-            $classSummary = $reports->classSummaryReport($filters['academic_year_id'] ?? null);
+            $classSummary = $reports->classSummaryReport($filters['academic_year_id']);
 
             return Pdf::loadView('exports.finance-report', [
                 'tab' => 'ringkasan_kelas',
@@ -114,7 +139,7 @@ class ReportController extends Controller
                 'classSummary' => $classSummary,
                 'filters' => $filters,
                 'school_name' => $schoolName,
-            ])->setPaper('a4')->download('laporan-ringkasan-kelas.pdf');
+            ])->setPaper('a4', 'landscape')->download('laporan-ringkasan-kelas.pdf');
         }
 
         return Pdf::loadView('exports.finance-report', [
@@ -129,12 +154,12 @@ class ReportController extends Controller
 
     public function excel(Request $request, ReportService $reports)
     {
-        $filters = $request->only(['start_date', 'end_date', 'academic_year_id', 'classroom_id', 'status', 'tab']);
-        $tab = $request->input('tab', 'rekap');
+        $filters = $this->sanitizedFilters($request);
+        $tab = $filters['tab'];
 
         $export = match ($tab) {
-            'ringkasan_kelas' => new ClassSummaryExport($reports->classSummaryReport($filters['academic_year_id'] ?? null)),
-            'tunggakan' => new OverdueReportExport($reports->overdueStudents(30, $filters['academic_year_id'] ?? null, $filters)),
+            'ringkasan_kelas' => new ClassSummaryExport($reports->classSummaryReport($filters['academic_year_id'])),
+            'tunggakan' => new OverdueReportExport($reports->overdueStudents(30, $filters['academic_year_id'], $filters)),
             default => new FinanceReportExport($reports->financeQuery($filters)),
         };
 

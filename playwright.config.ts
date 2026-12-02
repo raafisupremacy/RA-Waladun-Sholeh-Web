@@ -5,7 +5,7 @@ export default defineConfig({
     timeout: 30_000,
     expect: { timeout: 5_000 },
     retries: 0,
-    reporter: [['list'], ['html', { outputFolder: 'e2e-results/report', open: 'never' }]],
+    reporter: [['list'], ['html', { outputFolder: 'e2e-results/report', open: 'never' }], ['json']],
     use: { baseURL: 'http://127.0.0.1:8100', trace: 'retain-on-failure', screenshot: 'only-on-failure' },
     projects: [
         { name: 'mobile', use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 } } },

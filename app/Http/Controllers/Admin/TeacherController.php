@@ -21,9 +21,10 @@ class TeacherController extends Controller
             'classrooms' => fn ($q) => $q->whereHas('academicYear', fn ($y) => $y->where('is_active', true)),
         ]);
         if ($search = $request->string('search')->trim()->value()) {
-            $query->where(fn ($q) => $q->where('name', 'like', "%{$search}%")
-                ->orWhere('nip', 'like', "%{$search}%")
-                ->orWhereHas('classrooms', fn ($c) => $c->where('name', 'like', "%{$search}%"))
+            $like = '%'.addcslashes($search, '%_\\').'%';
+            $query->where(fn ($q) => $q->where('name', 'like', $like)
+                ->orWhere('nip', 'like', $like)
+                ->orWhereHas('classrooms', fn ($c) => $c->where('name', 'like', $like))
             );
         }
 

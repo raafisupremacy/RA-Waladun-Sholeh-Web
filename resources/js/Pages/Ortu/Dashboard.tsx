@@ -22,11 +22,17 @@ export default function Dashboard({ students, activeStudentId, invoice, journal,
     const periodLabel = period ? new Date(Number(period[1]), Number(period[2]) - 1, 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }) : '';
     const canUpload = invoice && ['belum_bayar', 'ditolak'].includes(invoice.status);
     const pinnedAnnouncements = announcements.filter(item => item.is_pinned);
+    const regularAnnouncements = announcements.filter(item => !item.is_pinned);
+    const developmentHref = activeStudentId ? `/ortu/perkembangan?student_id=${activeStudentId}` : '/ortu/perkembangan';
     return <>
         <Head title="Beranda orang tua" />
         <section className={`parent-hero ${p.brandAssets?.schoolPhoto ? 'has-school-photo' : ''}`}>
-            {p.brandAssets?.schoolPhoto && <img className="parent-hero-photo" src="/brand/school.jpg" alt="Suasana sekolah" fetchPriority="high" />}
-            <div className="parent-hero-overlay" aria-hidden="true" />
+            {p.brandAssets?.schoolPhoto && (
+                <>
+                    <img className="parent-hero-photo" src="/brand/school.jpg" alt="Suasana sekolah" fetchPriority="high" />
+                    <div className="parent-hero-overlay" aria-hidden="true" />
+                </>
+            )}
             <div className="parent-hero-info">
                 <div className="avatar-circle">
                     {student?.name.split(' ').map(part => part[0]).slice(0, 2).join('') ?? '—'}
@@ -84,11 +90,11 @@ export default function Dashboard({ students, activeStudentId, invoice, journal,
                 {pinnedAnnouncements.map((item) => (
                     <div
                         key={`pinned-${item.id}`}
-                        className="bg-amber-50/80 border border-amber-200/80 rounded-2xl p-4 shadow-2xs flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4 transition-all hover:bg-amber-50"
+                        className="bg-amber-50/80 border border-amber-200/80 rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4 transition-all hover:bg-amber-50"
                     >
                         <div className="flex items-start gap-3 min-w-0 flex-1">
                             <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-200/80 text-amber-900 shrink-0 mt-0.5">
-                                <Pin size={11} className="rotate-45" />
+                                <Pin size={11} />
                                 <span>Disematkan</span>
                             </span>
                             <div className="min-w-0 flex-1">
@@ -109,9 +115,28 @@ export default function Dashboard({ students, activeStudentId, invoice, journal,
         )}
         <section className="parent-dashboard-grid">
             <article className="parent-invoice-card"><p>SPP {periodLabel}</p>{invoice ? <><h2>Rp {amount.toLocaleString('id-ID')}</h2><div className="invoice-summary"><p>Jatuh tempo {new Date(invoice.due_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</p><StatusCapsule status={invoice.status} /></div><ProgressSteps steps={['Diajukan', 'Verifikasi', 'Selesai']} current={invoice.status === 'lunas' ? 2 : invoice.status === 'menunggu_verifikasi' ? 1 : 0} /><div className="invoice-actions">{invoice.status === 'lunas' ? <a href={`/ortu/tagihan/${invoice.id}/kuitansi`} className="button-primary">Unduh bukti pembayaran</a> : <Link href={`/ortu/tagihan/${invoice.id}`} className="button-primary">{canUpload ? 'Unggah bukti bayar' : 'Lihat bukti bayar'}</Link>}<Link href={`/ortu/tagihan/${invoice.id}`} className="parent-detail-link">Lihat rincian tagihan &gt;</Link></div></> : <EmptyState>Belum ada tagihan terbaru.</EmptyState>}</article>
-            <article className="parent-journal-card"><h2>Jurnal terakhir</h2>{journal ? <><p className="caption">{new Date(journal.journal_date).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short' })}</p>{Object.keys(aspectLabels).map(aspect => journal.assessments.find(item => item.aspect === aspect)).filter(item => item !== undefined).map(assessment => <div className="journal-summary-row" key={assessment.aspect}><strong>{aspectLabels[assessment.aspect]}</strong><StatusCapsule status={assessment.level} label={assessment.level.toUpperCase()} />{assessment.note && <p>{assessment.note}</p>}</div>)}<Link className="parent-detail-link" href="/ortu/perkembangan">Lihat semua riwayat jurnal &gt;</Link></> : <EmptyState>Belum ada jurnal final.</EmptyState>}</article>
+            <article className="parent-journal-card"><h2>Jurnal terakhir</h2>{journal ? <><p className="caption">{new Date(journal.journal_date).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short' })}</p>{Object.keys(aspectLabels).map(aspect => journal.assessments.find(item => item.aspect === aspect)).filter(item => item !== undefined).map(assessment => <div className="journal-summary-row" key={assessment.aspect}><strong>{aspectLabels[assessment.aspect]}</strong><StatusCapsule status={assessment.level} label={assessment.level.toUpperCase()} />{assessment.note && <p>{assessment.note}</p>}</div>)}<Link className="parent-detail-link" href={developmentHref}>Lihat semua riwayat jurnal &gt;</Link></> : <EmptyState>Belum ada jurnal final.</EmptyState>}</article>
         </section>
-        <section className="parent-announcements"><div className="section-heading"><h2>Pengumuman</h2></div>{announcements.length ? <div className="announcement-feed">{announcements.map(item => <article key={item.id} className="announcement-feed-item"><div className="caption">{item.is_pinned && <span className="status status-nonaktif">Disematkan</span>} {new Date(item.published_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</div><h3>{item.title}</h3><p>{item.body}</p></article>)}</div> : <EmptyState>Belum ada pengumuman untuk kelompok anak ini.</EmptyState>}</section>
+        {(regularAnnouncements.length > 0 || announcements.length === 0) && (
+            <section className="parent-announcements">
+                <div className="section-heading"><h2>Pengumuman</h2></div>
+                {regularAnnouncements.length > 0 ? (
+                    <div className="announcement-feed">
+                        {regularAnnouncements.map(item => (
+                            <article key={item.id} className="announcement-feed-item">
+                                <div className="caption">
+                                    {new Date(item.published_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
+                                </div>
+                                <h3>{item.title}</h3>
+                                <p>{item.body}</p>
+                            </article>
+                        ))}
+                    </div>
+                ) : (
+                    <EmptyState>Belum ada pengumuman untuk kelompok anak ini.</EmptyState>
+                )}
+            </section>
+        )}
     </>;
 }
 

@@ -10,7 +10,6 @@ use App\Models\Classroom;
 use App\Models\Guardian;
 use App\Models\Student;
 use App\Services\AccountProvisioningService;
-use App\Services\InvoiceService;
 use App\Services\MasterDataService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,10 +20,12 @@ class AdminDataController extends Controller
     public function students(Request $request)
     {
         $this->authorize('viewAny', Student::class);
-        $activeYearId = AcademicYear::where('is_active', true)->value('id');
+        $activeYear = AcademicYear::where('is_active', true)->first();
+        $activeYearId = $activeYear?->id;
         $query = Student::with(['guardians', 'enrollments' => fn ($q) => $q->where('academic_year_id', $activeYearId)->with('classroom')]);
         if ($search = $request->string('search')->trim()->value()) {
-            $query->where(fn ($q) => $q->where('name', 'like', "%{$search}%")->orWhere('nis', 'like', "%{$search}%"));
+            $like = '%'.addcslashes($search, '%_\\').'%';
+            $query->where(fn ($q) => $q->where('name', 'like', $like)->orWhere('nis', 'like', $like));
         }
         if (in_array($request->status, ['aktif', 'nonaktif'])) {
             $query->where('status', $request->status);
@@ -50,7 +51,7 @@ class AdminDataController extends Controller
             ]),
             'classrooms' => Classroom::where('academic_year_id', $activeYearId)->orderBy('name')->get(['id', 'name'])->toArray(),
             'filters' => $request->only('search', 'status', 'classroom_id'),
-            'academicYear' => AcademicYear::where('is_active', true)->first()?->name,
+            'academicYear' => $activeYear?->name,
             'totalRegistered' => Student::count(),
         ]);
     }
@@ -106,8 +107,9 @@ class AdminDataController extends Controller
             ]);
 
             $activeYearId = AcademicYear::where('is_active', true)->value('id');
-            $enrollment = $student->enrollments()->where('academic_year_id', $activeYearId)->first();
-            if (array_key_exists('classroom_id', $data) && $data['classroom_id']) {
+            $enrollment = $activeYearId ? $student->enrollments()->where('academic_year_id', $activeYearId)->first() : null;
+            $oldClassroomId = $enrollment?->classroom_id;
+            if ($activeYearId && array_key_exists('classroom_id', $data) && $data['classroom_id']) {
                 $enrollment?->update(['classroom_id' => $data['classroom_id']]);
                 if (! $enrollment) {
                     $student->enrollments()->create(['classroom_id' => $data['classroom_id'], 'academic_year_id' => $activeYearId, 'status' => 'aktif']);
@@ -119,8 +121,8 @@ class AdminDataController extends Controller
                 'action' => 'student_updated',
                 'entity_type' => 'Student',
                 'entity_id' => $student->id,
-                'old_values' => array_merge($old, ['classroom_id' => $enrollment?->classroom_id]),
-                'new_values' => array_merge($student->fresh()->getAttributes(), ['classroom_id' => $student->enrollments()->where('academic_year_id', $activeYearId)->value('classroom_id')]),
+                'old_values' => array_merge($old, ['classroom_id' => $oldClassroomId]),
+                'new_values' => array_merge($student->fresh()->getAttributes(), ['classroom_id' => $activeYearId ? $student->enrollments()->where('academic_year_id', $activeYearId)->value('classroom_id') : null]),
             ]);
         });
 
@@ -155,13 +157,5 @@ class AdminDataController extends Controller
         $service->deactivate($student, $request->user());
 
         return back()->with('success', 'Siswa dinonaktifkan. Riwayat tetap tersimpan.');
-    }
-
-    public function generateInvoices(Request $r, InvoiceService $service)
-    {
-        $data = $r->validate(['month' => 'required|integer|between:1,12', 'year' => 'required|integer', 'academic_year_id' => 'required|exists:academic_years,id', 'amount' => 'nullable|integer|min:0', 'due_date' => 'nullable|date']);
-        $result = $service->generate($data['month'], $data['year'], $data['academic_year_id'], $data['amount'] ?? null, $data['due_date'] ?? null);
-
-        return back()->with($result);
     }
 }

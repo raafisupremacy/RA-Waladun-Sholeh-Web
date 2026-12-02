@@ -52,8 +52,8 @@ export default function SlidingNavTabs({
         const elRect = targetEl.getBoundingClientRect();
 
         return {
-            left: elRect.left - containerRect.left,
-            top: elRect.top - containerRect.top,
+            left: elRect.left - containerRect.left + container.scrollLeft,
+            top: elRect.top - containerRect.top + container.scrollTop,
             width: elRect.width,
             height: elRect.height,
         };

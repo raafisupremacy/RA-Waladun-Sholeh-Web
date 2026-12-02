@@ -14,12 +14,10 @@ class SchoolCalendarService
         $start = $start->copy()->timezone('Asia/Jakarta')->startOfDay();
         $end = $end->copy()->timezone('Asia/Jakarta')->endOfDay();
         $today = now('Asia/Jakarta')->startOfDay();
-        if ($start->copy()->startOfMonth()->gt($today->copy()->startOfMonth())) {
+        if ($start->gt($today->copy()->endOfDay())) {
             return collect();
         }
-        if ($start->year === $today->year && $start->month === $today->month) {
-            $end = $end->min($today->endOfDay());
-        }
+        $end = $end->min($today->copy()->endOfDay());
         if ($start->gt($end)) {
             return collect();
         }

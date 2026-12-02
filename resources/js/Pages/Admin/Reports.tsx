@@ -1,9 +1,8 @@
-import { Head, router, usePage } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { getAdminLayout } from '@/Layouts/AdminLayout';
 import ResponsiveTable from '@/Components/ResponsiveTable';
 import SegmentedControl from '@/Components/SegmentedControl';
 import Pagination, { PageData } from '@/Components/Pagination';
-import StatusCapsule from '@/Components/StatusCapsule';
 import CustomSelect from '@/Components/CustomSelect';
 
 type InvoiceItem = {
@@ -107,8 +106,6 @@ export default function Reports({
     classrooms = [],
     academicYears = [],
 }: Props) {
-    const p = usePage().props as { appName?: string; schoolSettings?: Record<string, string> };
-
     const handleTabChange = (newTab: string) => {
         router.get(
             '/admin/laporan',
@@ -152,8 +149,15 @@ export default function Reports({
         <>
             <Head title="Laporan admin" />
 
+            <header className="data-heading mb-6">
+                <div>
+                    <p className="eyebrow">Keuangan</p>
+                    <h1>Laporan Keuangan</h1>
+                </div>
+            </header>
+
             {/* Segmented Control Tabs */}
-            <div className="mb-6 pt-4">
+            <div className="mb-6">
                 <SegmentedControl
                     options={[
                         { key: 'rekap', label: 'Rekap penerimaan SPP' },
@@ -169,7 +173,7 @@ export default function Reports({
             <div className="bg-[var(--surface)] p-4 sm:p-5 rounded-[20px] shadow-sm mb-6 flex flex-wrap items-center justify-between gap-4">
                 <div className="flex flex-wrap items-center gap-3">
                     {tab === 'rekap' && (
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                             <input
                                 type="date"
                                 value={filters.start_date || ''}
@@ -331,10 +335,7 @@ export default function Reports({
 
                         {/* Pagination */}
                         {invoices && invoices.total > 0 && (
-                            <div className="mt-6 pt-4 border-t border-[var(--separator)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                                <span className="text-xs sm:text-sm text-[var(--text-2)]">
-                                    Menampilkan {invoices.from}–{invoices.to} dari {invoices.total} baris data laporan
-                                </span>
+                            <div className="mt-6 pt-4 border-t border-[var(--separator)]">
                                 <Pagination page={invoices} />
                             </div>
                         )}
@@ -398,7 +399,7 @@ export default function Reports({
                         {overdueList.length > 0 && (
                             <div className="mt-6 pt-4 border-t border-[var(--separator)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                 <span className="font-semibold text-sm sm:text-base text-[var(--text-1)]">
-                                    Total Tunggakan ({overdueList.length} tagihan)
+                                    Total Tunggakan ({overdueList.length} siswa)
                                 </span>
                                 <span className="font-bold text-base sm:text-lg text-[var(--text-1)]">
                                     Rp {totalOverdue.toLocaleString('id-ID')}
@@ -451,7 +452,8 @@ export default function Reports({
                                     ),
                                 },
                                 {
-                                    key: 'invoice_count',
+                                    id: 'total_amount',
+                                    key: 'received_amount',
                                     label: 'Total tagihan',
                                     render: (_, row) => (
                                         <span className="text-sm text-[#C4271B] font-medium">

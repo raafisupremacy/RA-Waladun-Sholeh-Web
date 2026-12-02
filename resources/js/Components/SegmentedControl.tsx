@@ -17,9 +17,9 @@ const LEVEL_COLORS: Record<string, { bg: string; text: string; border?: string; 
     },
     BSH: {
         bg: '#C9E2FC',
-        text: '#0B6BC5',
+        text: '#07539A',
         border: 'transparent',
-        shadow: '0 1px 3px rgba(11, 107, 197, 0.15)',
+        shadow: '0 1px 3px rgba(7, 83, 154, 0.15)',
     },
     BSB: {
         bg: 'var(--primary)',
@@ -66,10 +66,10 @@ export default function SegmentedControl({
             const containerRect = container.getBoundingClientRect();
             const btnRect = targetBtn.getBoundingClientRect();
             return {
-                left: btnRect.left - containerRect.left,
+                left: btnRect.left - containerRect.left + container.scrollLeft,
                 width: btnRect.width,
                 height: btnRect.height,
-                top: btnRect.top - containerRect.top,
+                top: btnRect.top - containerRect.top + container.scrollTop,
             };
         }
         return null;

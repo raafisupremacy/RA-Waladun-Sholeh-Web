@@ -47,10 +47,17 @@ class Student extends Model
     {
         if ($user->hasAnyRole(['admin', 'kepala_sekolah'])) {
             return $query;
-        } if ($user->hasRole('orang_tua')) {
+        }
+        if ($user->hasRole('orang_tua')) {
             return $query->whereHas('guardians', fn ($q) => $q->where('user_id', $user->id));
-        } if ($user->hasRole('guru')) {
-            return $query->where('students.status', 'aktif')->whereHas('enrollments', fn ($q) => $q->where('status', 'aktif')->whereHas('classroom', fn ($c) => $c->where(fn ($cq) => $cq->where('homeroom_teacher_id', $user->teacher?->id)->orWhereHas('teachers', fn ($tq) => $tq->where('teachers.id', $user->teacher?->id)))->whereHas('academicYear', fn ($y) => $y->where('is_active', true))));
+        }
+        if ($user->hasRole('guru')) {
+            $teacherId = $user->teacher?->id;
+            if (! $teacherId) {
+                return $query->whereKey(-1);
+            }
+
+            return $query->where('students.status', 'aktif')->whereHas('enrollments', fn ($q) => $q->where('status', 'aktif')->whereHas('classroom', fn ($c) => $c->where(fn ($cq) => $cq->where('homeroom_teacher_id', $teacherId)->orWhereHas('teachers', fn ($tq) => $tq->where('teachers.id', $teacherId)))->whereHas('academicYear', fn ($y) => $y->where('is_active', true))));
         }
 
         return $query->whereKey(-1);

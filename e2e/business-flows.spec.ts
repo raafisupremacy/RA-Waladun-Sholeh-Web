@@ -3,7 +3,6 @@ import { login } from './helpers/auth';
 
 test.describe.configure({ mode: 'serial' });
 test.describe('E2E-BUSINESS alur inti', () => {
-    test.skip(({ page }) => page.viewportSize()?.width !== 1440, 'Alur mutasi dijalankan serial pada desktop');
     test.setTimeout(180_000);
 
     let invoiceHref = '';
@@ -42,6 +41,7 @@ test.describe('E2E-BUSINESS alur inti', () => {
         const monthSelect = page.locator('.invoice-generator [aria-haspopup="listbox"]').first();
         await monthSelect.click();
         await page.getByRole('option', { name: 'November', exact: true }).click();
+        await expect(monthSelect).toHaveAttribute('aria-expanded', 'false');
         await page.locator('.invoice-generator input[type="date"]').fill('2026-11-10');
         await page.getByRole('button', { name: 'Generate untuk semua siswa aktif' }).click();
         await expect(page.getByRole('button', { name: 'Generate', exact: true })).toBeVisible();
@@ -49,7 +49,8 @@ test.describe('E2E-BUSINESS alur inti', () => {
         await expect(page.locator('[role="status"]').filter({ hasText: /tagihan dibuat/i }).first()).toBeVisible();
     });
 
-    test('orang tua unggah, admin tolak, unggah ulang, lalu setujui bukti', async ({ page }) => {
+    test('orang tua unggah, admin tolak, unggah ulang, lalu setujui bukti', async ({ page, context }) => {
+        await context.grantPermissions(['clipboard-read', 'clipboard-write']);
         await switchRole(page, 'ortu');
         await page.goto('/ortu/tagihan', { waitUntil: 'networkidle' });
         const hrefs = await page.locator('a[href^="/ortu/tagihan/"]').evaluateAll(links => links
@@ -58,6 +59,12 @@ test.describe('E2E-BUSINESS alur inti', () => {
         expect(hrefs.length).toBeGreaterThan(0);
         invoiceHref = hrefs[0];
         await page.goto(invoiceHref, { waitUntil: 'networkidle' });
+        const bankDetails = await page.locator('.bank-details strong').innerText();
+        await page.getByRole('button', { name: 'Salin nomor rekening', exact: true }).click();
+        await expect(page.getByText('Nomor rekening disalin.', { exact: true })).toBeVisible();
+        const copiedAccount = await page.evaluate(() => navigator.clipboard.readText());
+        expect(copiedAccount).toMatch(/^\d+$/);
+        expect(bankDetails).toContain(copiedAccount);
         await page.locator('input[type="file"]').setInputFiles(proof);
         await page.locator('input[type="number"]').fill('350000');
         await page.locator('input[type="date"]').fill('2026-10-01');
@@ -230,8 +237,9 @@ test.describe('E2E-BUSINESS alur inti', () => {
         await expect(page.getByRole('button', { name: 'Reset', exact: true })).toBeVisible();
         await waitForPost(page, '/reset-kata-sandi', () => page.getByRole('button', { name: 'Reset', exact: true }).click());
         await page.goto('/admin/siswa', { waitUntil: 'networkidle' });
-        await page.getByRole('button', { name: 'Menu tindakan' }).first().click();
-        await page.getByRole('button', { name: 'Nonaktifkan', exact: true }).click();
+        const actionMenu = page.getByRole('button', { name: 'Menu tindakan' });
+        if (await actionMenu.count()) await actionMenu.first().click();
+        await page.getByRole('button', { name: 'Nonaktifkan', exact: true }).first().click();
         await waitForPost(page, '/nonaktifkan', () => page.getByRole('button', { name: 'Nonaktifkan', exact: true }).last().click());
         await expect(page.getByText('Siswa dinonaktifkan. Riwayat tetap tersimpan.', { exact: true })).toBeVisible();
     });
@@ -259,7 +267,8 @@ test.describe('E2E-BUSINESS alur inti', () => {
         await expect(page.getByText(/Bukti sudah diterima|Sedang diperiksa sekolah/i)).toBeVisible();
     });
 
-    test('admin menambah siswa dan orang tua baru', async ({ page }) => {
+    test('admin menambah siswa dan orang tua baru', async ({ page, context }) => {
+        await context.grantPermissions(['clipboard-read', 'clipboard-write']);
         await switchRole(page, 'admin');
         await page.goto('/admin/siswa/create', { waitUntil: 'networkidle' });
         const suffix = Date.now();
@@ -275,6 +284,20 @@ test.describe('E2E-BUSINESS alur inti', () => {
         await page.locator('#guardian_address').fill('Alamat pengujian browser');
         await waitForPost(page, '/admin/siswa', () => page.getByRole('button', { name: 'Simpan', exact: true }).click());
         await expect(page.getByRole('heading', { name: 'Akun berhasil dibuat', exact: true })).toBeVisible();
+        const accountButtons = page.locator('.account-card button');
+        await accountButtons.nth(0).click();
+        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`wali.browser.${suffix}@example.test`);
+        const temporaryPassword = await page.locator('.account-password').innerText();
+        await accountButtons.nth(1).click();
+        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(temporaryPassword);
+        await page.evaluate(() => {
+            window.addEventListener('beforeprint', () => { document.documentElement.dataset.printRequested = 'true'; }, { once: true });
+        });
+        await page.getByRole('button', { name: 'Cetak kartu akun', exact: true }).click();
+        await expect(page.locator('html')).toHaveAttribute('data-print-requested', 'true');
+        await page.getByRole('button', { name: 'Selesai', exact: true }).click();
+        await page.reload({ waitUntil: 'networkidle' });
+        await expect(page.getByRole('heading', { name: 'Akun berhasil dibuat', exact: true })).toHaveCount(0);
     });
 
     test('pengumuman kedaluwarsa tidak tampil di beranda orang tua', async ({ page }) => {

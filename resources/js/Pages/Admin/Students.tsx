@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { getAdminLayout } from '@/Layouts/AdminLayout';
@@ -98,11 +98,20 @@ export default function Students({
         });
     };
 
+    const consumedEditRef = useRef<string | null>(null);
     useEffect(() => {
         const editId = new URL(url, window.location.origin).searchParams.get('edit');
-        const requested = editId ? students.data.find((student) => student.id === Number(editId)) : null;
-        if (requested && !editingStudent) handleOpenEdit(requested);
-    }, [url, students.data, editingStudent, handleOpenEdit]);
+        if (!editId) {
+            consumedEditRef.current = null;
+            return;
+        }
+        if (consumedEditRef.current === editId) return;
+        const requested = students.data.find((student) => student.id === Number(editId));
+        if (requested) {
+            consumedEditRef.current = editId;
+            handleOpenEdit(requested);
+        }
+    }, [url, students.data, handleOpenEdit]);
 
     useEffect(() => {
         if (!viewingStudent && !editingStudent) return;
@@ -436,7 +445,7 @@ export default function Students({
                             <p>
                                 Menampilkan {students.from ?? 0}–{students.to ?? 0} dari {students.total} siswa
                             </p>
-                            <nav className="inline-flex items-center gap-1.5" aria-label="Navigasi halaman">
+                            <nav className="inline-flex flex-wrap items-center justify-center gap-1.5" aria-label="Navigasi halaman">
                                 {students.links.map((link, idx) => {
                                     const isPrev = link.label.toLowerCase().includes('previous') || link.label.includes('Sebelumnya') || link.label.includes('&laquo;');
                                     const isNext = link.label.toLowerCase().includes('next') || link.label.includes('Selanjutnya') || link.label.includes('&raquo;');
@@ -478,7 +487,7 @@ export default function Students({
             {/* Student Detail Modal */}
             {viewingStudent && typeof document !== 'undefined' && createPortal(
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/40 backdrop-blur-xs overflow-hidden"
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/40 backdrop-blur-sm overflow-hidden"
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="student-detail-title"
@@ -585,7 +594,7 @@ export default function Students({
             {/* Student Edit Modal */}
             {editingStudent && typeof document !== 'undefined' && createPortal(
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/40 backdrop-blur-xs overflow-hidden"
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/40 backdrop-blur-sm overflow-hidden"
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="student-edit-title"

@@ -35,9 +35,26 @@ class CashLedgerService
     {
         $query = DB::table('cash_ledger_entries')
             ->when($filters['start_date'] ?? null, fn ($q, $date) => $q->where('entry_date', '>=', $date))
-            ->when($filters['end_date'] ?? null, fn ($q, $date) => $q->where('entry_date', '<=', $date));
-        $totals = $query->selectRaw('COUNT(*) AS total_count, COALESCE(SUM(amount_in), 0) AS total')->first();
-        $opening = ! empty($filters['start_date']) ? (int) DB::table('cash_ledger_entries')->where('entry_date', '<', $filters['start_date'])->sum('amount_in') : 0;
+            ->when($filters['end_date'] ?? null, fn ($q, $date) => $q->where('entry_date', '<=', $date))
+            ->when($filters['search'] ?? null, function ($q, $search) {
+                $term = addcslashes(trim($search), '%_\\');
+                $q->join('invoices', 'invoices.id', '=', 'cash_ledger_entries.invoice_id')
+                    ->join('students', 'students.id', '=', 'invoices.student_id')
+                    ->where(fn ($w) => $w->where('students.name', 'like', "%{$term}%")->orWhere('students.nis', 'like', "%{$term}%"));
+            });
+        $totals = $query->selectRaw('COUNT(*) AS total_count, COALESCE(SUM(cash_ledger_entries.amount_in), 0) AS total')->first();
+        $opening = 0;
+        if (! empty($filters['start_date'])) {
+            $openingQuery = DB::table('cash_ledger_entries')
+                ->where('entry_date', '<', $filters['start_date'])
+                ->when($filters['search'] ?? null, function ($q, $search) {
+                    $term = addcslashes(trim($search), '%_\\');
+                    $q->join('invoices', 'invoices.id', '=', 'cash_ledger_entries.invoice_id')
+                        ->join('students', 'students.id', '=', 'invoices.student_id')
+                        ->where(fn ($w) => $w->where('students.name', 'like', "%{$term}%")->orWhere('students.nis', 'like', "%{$term}%"));
+                });
+            $opening = (int) $openingQuery->sum('cash_ledger_entries.amount_in');
+        }
 
         return ['total' => (int) $totals->total, 'count' => (int) $totals->total_count, 'opening_balance' => $opening, 'closing_balance' => $opening + (int) $totals->total];
     }

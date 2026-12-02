@@ -16,7 +16,8 @@ class GuardianController extends Controller
     public function index(Request $request)
     {
         $this->authorize('viewAny', Guardian::class);
-        $activeYearId = AcademicYear::where('is_active', true)->value('id');
+        $activeYear = AcademicYear::where('is_active', true)->first();
+        $activeYearId = $activeYear?->id;
         $query = Guardian::with([
             'user',
             'students.enrollments' => fn ($q) => $q->where('academic_year_id', $activeYearId)->with('classroom'),
@@ -31,13 +32,12 @@ class GuardianController extends Controller
         }
 
         if ($search = $request->string('search')->trim()->value()) {
-            $query->where(fn ($q) => $q->where('name', 'like', "%{$search}%")
-                ->orWhereHas('user', fn ($u) => $u->where('email', 'like', "%{$search}%"))
-                ->orWhereHas('students', fn ($s) => $s->where('name', 'like', "%{$search}%"))
+            $like = '%'.addcslashes($search, '%_\\').'%';
+            $query->where(fn ($q) => $q->where('name', 'like', $like)
+                ->orWhereHas('user', fn ($u) => $u->where('email', 'like', $like))
+                ->orWhereHas('students', fn ($s) => $s->where('name', 'like', $like))
             );
         }
-
-        $activeYear = AcademicYear::where('is_active', true)->first();
 
         return Inertia::render('Admin/Guardians', [
             'guardians' => $query->orderBy('name')->paginate(12)->withQueryString()->through(fn ($g) => [
