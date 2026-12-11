@@ -184,7 +184,7 @@ npm run build
      ```powershell
      php artisan optimize:clear
      ```
-
+ 
 ---
 
 ## Struktur Konfigurasi Penting
