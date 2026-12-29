@@ -152,4 +152,5 @@ Lalu jalankan `composer test:mysql` dengan database tepat `skms_test`. Jangan me
 - [x] Aktivasi/nonaktivasi akun guru/orang tua, pelepasan guru dari kelas, dan pengecualian tagihan wali nonaktif diuji.
 - [x] Detail siswa admin tersedia di /admin/siswa/{student} dengan riwayat kelas, wali, dan ringkasan tagihan.
 - [x] Disk local tidak dilayani lewat /storage; bukti dan lampiran tetap privat dan diuji tanpa login.
-
+- [x] Menu pilihan (CustomSelect) tampil utuh di semua halaman dan dialog, dapat dipakai dengan keyboard, dan bar pindah siswa tidak lagi menawarkan kelas asal.
+- [x] Dialog mengunci scroll halaman lewat CSS dan muat di layar pendek; draf jurnal tersimpan walau aspek belum lengkap serta tidak dibuat hanya karena halaman dibuka. Diuji di e2e/floating-ui.spec.ts.

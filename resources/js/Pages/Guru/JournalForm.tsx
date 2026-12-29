@@ -103,7 +103,6 @@ export default function JournalForm({
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const isFirstRender = useRef(true);
 
     // Reset local state and cancel any pending autosave when switching student or date
     useEffect(() => {
@@ -111,7 +110,6 @@ export default function JournalForm({
             clearTimeout(debounceTimerRef.current);
             debounceTimerRef.current = null;
         }
-        isFirstRender.current = true;
         const finalized = journal?.status === 'final';
         setSelectedDate(date);
         setActivitySummary(journal?.activity_summary ?? '');
@@ -123,15 +121,6 @@ export default function JournalForm({
         setIsSubmitting(false);
     }, [student.id, date, journal, date_formatted, buildInitialAssessments]);
 
-    useEffect(() => {
-        return () => {
-            if (debounceTimerRef.current) {
-                clearTimeout(debounceTimerRef.current);
-                debounceTimerRef.current = null;
-            }
-        };
-    }, []);
-
     const isReadOnly = is_locked || (!isEditingUnlocked && isFinalized);
 
     const handleLevelChange = (aspect: AspectKey, level: string) => {
@@ -140,6 +129,7 @@ export default function JournalForm({
             ...prev,
             [aspect]: { ...prev[aspect], level },
         }));
+        scheduleAutoSave();
         setValidationErrors((prev) => {
             const next = { ...prev };
             delete next[aspect];
@@ -154,39 +144,52 @@ export default function JournalForm({
             ...prev,
             [aspect]: { ...prev[aspect], note },
         }));
+        scheduleAutoSave();
     };
 
-    // Autosave handler (debounced)
-    const triggerAutoSave = useCallback(() => {
+    // Aspects without a level cannot be stored yet, so a draft carries only the rated ones.
+    const draftPayload = () => ({
+        id: journal?.id,
+        student_id: student.id,
+        classroom_id: classroom?.id,
+        journal_date: date,
+        activity_summary: activitySummary,
+        assessments: Object.fromEntries(Object.entries(assessments).filter(([, item]) => item.level)),
+    });
+    const hasUnratedNote = ASPECTS.some(({ key }) => assessments[key].note.trim() && !assessments[key].level);
+    const savedMessage = (time: string) =>
+        `Tersimpan otomatis ${time}${hasUnratedNote ? ' · Pilih penilaian agar catatan aspek ikut tersimpan' : ''}`;
+
+    const saveDraft = async () => {
         if (isReadOnly || !classroom) return;
-        if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-
-        debounceTimerRef.current = setTimeout(async () => {
-            try {
-                const res = await axios.post('/guru/jurnal', {
-                    id: journal?.id,
-                    student_id: student.id,
-                    classroom_id: classroom.id,
-                    journal_date: selectedDate,
-                    activity_summary: activitySummary,
-                    assessments: assessments,
-                });
-                if (res.data?.saved_at) {
-                    setSavedNotice(`Tersimpan otomatis ${res.data.saved_at}`);
-                }
-            } catch {
-                // Ignore silent autosave errors
-            }
-        }, 1500);
-    }, [activitySummary, assessments, classroom, isReadOnly, journal, selectedDate, student.id]);
-
+        const res = await axios.post('/guru/jurnal', draftPayload());
+        setSavedNotice(savedMessage(res.data.saved_at));
+    };
+    const saveDraftRef = useRef(saveDraft);
     useEffect(() => {
-        if (isFirstRender.current) {
-            isFirstRender.current = false;
-            return;
-        }
-        triggerAutoSave();
-    }, [activitySummary, assessments, triggerAutoSave]);
+        saveDraftRef.current = saveDraft;
+    });
+
+    // Called only from user edits. A finalized journal changes only through "Simpan perubahan".
+    const scheduleAutoSave = () => {
+        if (isReadOnly || isFinalized || !classroom) return;
+        if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = setTimeout(() => {
+            debounceTimerRef.current = null;
+            saveDraftRef.current().catch(() => setSavedNotice('Draf belum tersimpan. Periksa koneksi Anda.'));
+        }, 1500);
+    };
+
+    // Leaving the form within the debounce window must not drop the last edit.
+    useEffect(() => {
+        return () => {
+            if (debounceTimerRef.current) {
+                clearTimeout(debounceTimerRef.current);
+                debounceTimerRef.current = null;
+                saveDraftRef.current().catch(() => {});
+            }
+        };
+    }, []);
 
     const handleManualSaveDraft = async () => {
         if (isReadOnly || !classroom) return;
@@ -196,23 +199,21 @@ export default function JournalForm({
         }
         setIsSubmitting(true);
         try {
-            await axios.post('/guru/jurnal', {
-                id: journal?.id,
-                student_id: student.id,
-                classroom_id: classroom.id,
-                journal_date: selectedDate,
-                activity_summary: activitySummary,
-                assessments: assessments,
-            });
-            const now = new Date();
-            const timeStr = `${String(now.getHours()).padStart(2, '0')}.${String(now.getMinutes()).padStart(2, '0')}`;
-            setSavedNotice(`Tersimpan otomatis ${timeStr}`);
-            router.reload({ only: ['journal'] });
+            await saveDraft();
+            setGeneralError(null);
         } catch {
             setGeneralError('Gagal menyimpan draf. Periksa koneksi Anda.');
         } finally {
             setIsSubmitting(false);
         }
+    };
+
+    const handleCancelEdit = () => {
+        setActivitySummary(journal?.activity_summary ?? '');
+        setAssessments(buildInitialAssessments(journal));
+        setValidationErrors({});
+        setGeneralError(null);
+        setIsEditingUnlocked(false);
     };
 
     const handleFinalize = () => {
@@ -238,14 +239,7 @@ export default function JournalForm({
         }
         setIsSubmitting(true);
         // First ensure draft is saved/updated, then finalize
-        axios.post('/guru/jurnal', {
-            id: journal?.id,
-            student_id: student.id,
-            classroom_id: classroom.id,
-            journal_date: selectedDate,
-            activity_summary: activitySummary,
-            assessments: assessments,
-        })
+        axios.post('/guru/jurnal', draftPayload())
         .then((draftRes) => {
             const journalId = draftRes.data?.journal_id || journal?.id;
             return axios.post(`/guru/jurnal/${journalId}/final`, {
@@ -297,7 +291,7 @@ export default function JournalForm({
                                 value={selectedDate}
                                 onChange={(e) => {
                                     setSelectedDate(e.target.value);
-                                    handleDateChange(e.target.value);
+                                    if (e.target.value) handleDateChange(e.target.value);
                                 }}
                                 className="border-0 p-0 text-sm font-semibold bg-transparent focus:ring-0 text-[var(--text)] cursor-pointer"
                             />
@@ -371,7 +365,10 @@ export default function JournalForm({
                         rows={3}
                         disabled={isReadOnly}
                         value={activitySummary}
-                        onChange={(e) => setActivitySummary(e.target.value)}
+                        onChange={(e) => {
+                            setActivitySummary(e.target.value);
+                            scheduleAutoSave();
+                        }}
                         placeholder="Mengenal huruf vokal A-I-U-E-O, menyusun balok menara, dan bercerita tentang hewan peliharaan."
                         className="w-full rounded-2xl border border-[var(--border)] p-4 text-[15px] focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] disabled:bg-[var(--background)] disabled:text-[var(--text-2)] resize-none"
                     />
@@ -494,7 +491,7 @@ export default function JournalForm({
                             <>
                                 <button
                                     type="button"
-                                    onClick={() => setIsEditingUnlocked(false)}
+                                    onClick={handleCancelEdit}
                                     className="button-secondary text-sm px-5 py-2.5 rounded-full font-medium"
                                 >
                                     Batal

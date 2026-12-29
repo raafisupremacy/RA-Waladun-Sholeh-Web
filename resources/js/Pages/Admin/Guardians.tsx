@@ -1,5 +1,6 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { getAdminLayout } from '@/Layouts/AdminLayout';
 import StatusCapsule from '@/Components/StatusCapsule';
@@ -48,14 +49,11 @@ export default function Guardians({
 
     useEffect(() => {
         if (!editing) return;
-        const orig = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
         const onKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Escape' && !editForm.processing) setEditing(null);
         };
         window.addEventListener('keydown', onKeyDown);
         return () => {
-            document.body.style.overflow = orig;
             window.removeEventListener('keydown', onKeyDown);
         };
     }, [editing, editForm.processing]);
@@ -380,9 +378,9 @@ export default function Guardians({
                     }
                 }}
             />
-            {editing && (
+            {editing && createPortal(
                 <div
-                    className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="edit-guardian-title"
@@ -400,7 +398,8 @@ export default function Guardians({
                         {(['name', 'email', 'phone', 'address'] as const).map((field) => <div key={field}><label className="block text-sm font-medium mb-1" htmlFor={`guardian-${field}`}>{field === 'name' ? 'Nama' : field === 'email' ? 'Email' : field === 'phone' ? 'Nomor HP' : 'Alamat'}</label><input id={`guardian-${field}`} value={editForm.data[field]} onChange={(event) => editForm.setData(field, event.target.value)} className="w-full rounded-xl border border-stone-200 px-4 py-3" required={field !== 'address'} />{editForm.errors[field] && <p className="text-sm text-red-600 mt-1">{editForm.errors[field]}</p>}</div>)}
                         <div className="flex justify-end gap-3"><button type="button" className="button-secondary" disabled={editForm.processing} onClick={() => setEditing(null)}>Batal</button><button className="button-primary" disabled={editForm.processing}>Simpan</button></div>
                     </form>
-                </div>
+                </div>,
+                document.body
             )}
         </>
     );
