@@ -66,8 +66,6 @@ export default function Classrooms({
 
     useEffect(() => {
         if (!editingClassroom && !createClassModalOpen) return;
-        const prevOverflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
 
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Escape') {
@@ -82,7 +80,6 @@ export default function Classrooms({
         window.addEventListener('keydown', handleKeyDown);
 
         return () => {
-            document.body.style.overflow = prevOverflow;
             window.removeEventListener('keydown', handleKeyDown);
         };
     }, [editingClassroom, createClassModalOpen, teacherForm.processing, createClassForm.processing]);
@@ -98,19 +95,14 @@ export default function Classrooms({
     };
 
     // Determine target classroom for moving
-    const findDefaultTarget = () => {
-        if (classrooms.length === 2 && selectedStudents.length > 0) {
-            // Find which classroom the selected students belong to
-            const firstSelectedId = selectedStudents[0];
-            const sourceClass = classrooms.find(c => c.students.some(s => s.id === firstSelectedId));
-            const otherClass = classrooms.find(c => c.id !== sourceClass?.id);
-            return otherClass ? String(otherClass.id) : '';
-        }
-        return targetClassId || (classrooms[0] ? String(classrooms[0].id) : '');
-    };
+    // A class that already holds every selected student is not a valid destination.
+    const targetOptions = classrooms.filter(
+        c => !selectedStudents.every(id => c.students.some(s => s.id === id))
+    );
+    const targetClassroom = targetOptions.find(c => String(c.id) === targetClassId) ?? targetOptions[0];
+    const effectiveTargetId = targetClassroom ? String(targetClassroom.id) : '';
 
-    const effectiveTargetId = targetClassId || findDefaultTarget();
-    const targetClassroom = classrooms.find(c => String(c.id) === String(effectiveTargetId));
+    const moveErrors = Object.values(moveForm.errors);
 
     const handleOpenMoveConfirm = () => {
         if (!effectiveTargetId) return;
@@ -123,6 +115,7 @@ export default function Classrooms({
             onSuccess: () => {
                 setConfirmMoveOpen(false);
                 setSelectedStudents([]);
+                setTargetClassId('');
             },
             onError: () => {
                 setConfirmMoveOpen(false);
@@ -174,6 +167,10 @@ export default function Classrooms({
                     Tambah kelas
                 </button>
             </header>
+
+            {moveErrors.length > 0 && (
+                <p className="notice text-red-700 bg-red-50 border border-red-200" role="alert">{moveErrors[0]}</p>
+            )}
 
             {/* Classrooms Grid (2 Columns) */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pb-28">
@@ -324,12 +321,12 @@ export default function Classrooms({
                             Batal pilihan
                         </button>
 
-                        {classrooms.length > 2 && (
+                        {targetOptions.length > 1 && (
                             <CustomSelect
                                 value={effectiveTargetId}
                                 onChange={val => setTargetClassId(String(val))}
                                 buttonClassName="text-sm h-10 px-3 bg-stone-50 border-stone-200"
-                                options={classrooms.map(c => ({
+                                options={targetOptions.map(c => ({
                                     value: String(c.id),
                                     label: c.name,
                                 }))}

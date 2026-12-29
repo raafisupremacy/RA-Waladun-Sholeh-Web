@@ -31,8 +31,6 @@ export default function Invoices({ invoices, academicYears, classrooms, filters,
 
     useEffect(() => {
         if (!editingInvoice) return;
-        const orig = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Escape' && !editSubmitting) {
                 setEditingInvoice(null);
@@ -40,7 +38,6 @@ export default function Invoices({ invoices, academicYears, classrooms, filters,
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => {
-            document.body.style.overflow = orig;
             window.removeEventListener('keydown', handleKeyDown);
         };
     }, [editingInvoice, editSubmitting]);
@@ -61,10 +58,9 @@ export default function Invoices({ invoices, academicYears, classrooms, filters,
             preserveScroll: true,
             onSuccess: () => {
                 setEditingInvoice(null);
-                setEditSubmitting(false);
             },
+            onFinish: () => setEditSubmitting(false),
             onError: (errs) => {
-                setEditSubmitting(false);
                 const first = Object.values(errs)[0] as string;
                 setEditError(first || 'Gagal mengubah nominal tagihan.');
             },
@@ -181,12 +177,10 @@ export default function Invoices({ invoices, academicYears, classrooms, filters,
                 const msg = errData?.message || 'Gagal menghitung pratinjau tagihan. Silakan periksa kembali isian form.';
                 setErrorMessage(msg);
                 setPreview(null);
-                setGenerateOpen(true);
             }
         } catch {
             setErrorMessage('Gagal terhubung ke server untuk menghitung pratinjau tagihan.');
             setPreview(null);
-            setGenerateOpen(true);
         } finally {
             setPreviewing(false);
         }
@@ -198,10 +192,10 @@ export default function Invoices({ invoices, academicYears, classrooms, filters,
             preserveScroll: true,
             onSuccess: () => {
                 setGenerateOpen(false);
-                setSubmitting(false);
             },
+            onFinish: () => setSubmitting(false),
             onError: (errs) => {
-                setSubmitting(false);
+                setGenerateOpen(false);
                 const first = Object.values(errs)[0] as string;
                 setErrorMessage(first || 'Terjadi kesalahan saat membuat tagihan.');
             },

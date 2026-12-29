@@ -101,9 +101,7 @@ export default function Teachers({
     };
 
     useEffect(() => {
-        if (!assignModalOpen && !drawerOpen) return;
-        const prevOverflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
+        if (!assignModalOpen && !drawerOpen && !editingTeacher) return;
 
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Escape') {
@@ -114,15 +112,17 @@ export default function Teachers({
                 if (drawerOpen && !form.processing) {
                     setDrawerOpen(false);
                 }
+                if (editingTeacher && !editForm.processing) {
+                    setEditingTeacher(null);
+                }
             }
         };
         window.addEventListener('keydown', handleKeyDown);
 
         return () => {
-            document.body.style.overflow = prevOverflow;
             window.removeEventListener('keydown', handleKeyDown);
         };
-    }, [assignModalOpen, drawerOpen, assignForm.processing, form.processing]);
+    }, [assignModalOpen, drawerOpen, editingTeacher, assignForm.processing, form.processing, editForm.processing]);
 
     const handleSearchSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -761,14 +761,23 @@ export default function Teachers({
                 onCancel={() => setAccountAction(null)}
                 onConfirm={() => { if (accountAction) router.post(`/admin/guru/${accountAction.id}/${accountAction.is_active ? 'nonaktifkan' : 'aktifkan'}`, {}, { onSuccess: () => setAccountAction(null) }); }}
             />
-            {editingTeacher && (
-                <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
+            {editingTeacher && createPortal(
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="edit-teacher-title"
+                    onClick={(e) => {
+                        if (e.target === e.currentTarget && !editForm.processing) setEditingTeacher(null);
+                    }}
+                >
                     <form className="w-full max-w-lg rounded-3xl bg-white p-6 space-y-4" onSubmit={(event) => { event.preventDefault(); editForm.put(`/admin/guru/${editingTeacher.id}`, { onSuccess: () => setEditingTeacher(null) }); }}>
-                        <div className="flex items-center justify-between"><h2 className="text-xl font-semibold">Ubah data guru</h2><button type="button" onClick={() => setEditingTeacher(null)}><X /></button></div>
+                        <div className="flex items-center justify-between"><h2 id="edit-teacher-title" className="text-xl font-semibold">Ubah data guru</h2><button type="button" aria-label="Tutup" onClick={() => setEditingTeacher(null)}><X /></button></div>
                         {(['name', 'nip', 'email', 'phone'] as const).map((field) => <div key={field}><label className="block text-sm font-medium mb-1" htmlFor={`teacher-edit-${field}`}>{field === 'name' ? 'Nama' : field.toUpperCase() === 'NIP' ? 'NIP' : field === 'email' ? 'Email' : 'Nomor HP'}</label><input id={`teacher-edit-${field}`} value={editForm.data[field]} onChange={(event) => editForm.setData(field, event.target.value)} className="w-full rounded-xl border border-stone-200 px-4 py-3" required />{editForm.errors[field] && <p className="text-sm text-red-600 mt-1">{editForm.errors[field]}</p>}</div>)}
                         <div className="flex justify-end gap-3"><button type="button" className="button-secondary" onClick={() => setEditingTeacher(null)}>Batal</button><button className="button-primary" disabled={editForm.processing}>Simpan</button></div>
                     </form>
-                </div>
+                </div>,
+                document.body
             )}
         </>
     );

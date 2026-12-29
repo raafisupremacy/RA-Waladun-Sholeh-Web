@@ -33,6 +33,7 @@ if (invokedDirectly) {
         }
         server = undefined;
     };
+    const failedProjects = [];
     const hotPath = resolve(root, 'public/hot');
     const hotContents = existsSync(hotPath) ? readFileSync(hotPath) : null;
     try {
@@ -58,12 +59,14 @@ if (invokedDirectly) {
                 await new Promise(resolveReady => setTimeout(resolveReady, 250));
             }
             if (!ready) throw new Error('E2E server did not become ready within 15 seconds.');
-            await run('npx', ['playwright', 'test', `--project=${project}`, '--workers=1']);
+            // Finish every viewport, then fail at the end, so one failure cannot hide the others.
+            await run('npx', ['playwright', 'test', `--project=${project}`, '--workers=1']).catch(error => { console.error(error.message); failedProjects.push(project); });
             await stopServer();
         }
     } finally {
         await stopServer();
         if (hotContents) writeFileSync(hotPath, hotContents);
     }
-    process.exit(0);
+    if (failedProjects.length) console.error(`E2E failed on: ${failedProjects.join(', ')}`);
+    process.exit(failedProjects.length ? 1 : 0);
 }

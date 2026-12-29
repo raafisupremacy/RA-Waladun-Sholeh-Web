@@ -79,8 +79,6 @@ export default function AnecdotalNotes({
 
     useEffect(() => {
         if (!isDrawerOpen) return;
-        const prevOverflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
 
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Escape' && !isSubmitting) {
@@ -90,7 +88,6 @@ export default function AnecdotalNotes({
         window.addEventListener('keydown', handleKeyDown);
 
         return () => {
-            document.body.style.overflow = prevOverflow;
             window.removeEventListener('keydown', handleKeyDown);
         };
     }, [isDrawerOpen, isSubmitting]);
@@ -159,25 +156,15 @@ export default function AnecdotalNotes({
         if (editingNote) {
             formData.append('_method', 'PUT');
             router.post(`/guru/anekdot/${editingNote.id}`, formData, {
-                onSuccess: () => {
-                    setIsDrawerOpen(false);
-                    setIsSubmitting(false);
-                },
-                onError: (errs) => {
-                    setFormErrors(errs as Record<string, string>);
-                    setIsSubmitting(false);
-                },
+                onSuccess: () => setIsDrawerOpen(false),
+                onError: (errs) => setFormErrors(errs as Record<string, string>),
+                onFinish: () => setIsSubmitting(false),
             });
         } else {
             router.post('/guru/anekdot', formData, {
-                onSuccess: () => {
-                    setIsDrawerOpen(false);
-                    setIsSubmitting(false);
-                },
-                onError: (errs) => {
-                    setFormErrors(errs as Record<string, string>);
-                    setIsSubmitting(false);
-                },
+                onSuccess: () => setIsDrawerOpen(false),
+                onError: (errs) => setFormErrors(errs as Record<string, string>),
+                onFinish: () => setIsSubmitting(false),
             });
         }
     };
